@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # sysmonitor.sh - Live CPU / GPU(s) / RAM usage and temps
-# Supports: interactive arrow-key mode selection, 5 view modes, custom thresholds, multi-GPU support, and alerts.
-# Requires: lm-sensors, bc
+# Supports: interactive arrow-key mode selection, 5 view modes, custom thresholds,
+#           multi-GPU support, alerts, -o flag, and live 'o' toggle for `ollama ps`.
+# Requires: lm-sensors, bc (optional: ollama)
 
 set -uo pipefail
 
@@ -17,6 +18,7 @@ C_MAGENTA="\033[35m"
 
 INTERVAL="${SYSMON_INTERVAL:-1}"
 WINDOW="${SYSMON_WINDOW:-300}"
+SHOW_OLLAMA="${SYSMON_OLLAMA:-0}"
 
 # ---------- Custom Thresholds (via Env or Defaults) ----------
 CPU_WARN="${SYSMON_CPU_WARN:-70}"
@@ -25,6 +27,39 @@ GPU_WARN="${SYSMON_GPU_WARN:-70}"
 GPU_CRIT="${SYSMON_GPU_CRIT:-90}"
 RAM_WARN="${SYSMON_RAM_WARN:-75}"
 RAM_CRIT="${SYSMON_RAM_CRIT:-90}"
+
+CLI_MODE=""
+SAVED_STTY=""
+
+usage() {
+    cat <<EOF
+Uso: $(basename "$0") [-o] [-m modo] [-i seg] [-w seg] [-h]
+
+Opciones:
+  -o          Muestra la salida de 'ollama ps' debajo del monitor al iniciar
+  -m MODO     Modo inicial: default | compact | table | silent | minimal
+  -i SEG      Intervalo de refresco en segundos (por defecto: ${INTERVAL})
+  -w SEG      Ventana de historial en segundos (por defecto: ${WINDOW})
+  -h          Muestra esta ayuda
+
+Durante la ejecución interactiva:
+  o / O       Muestra u oculta 'ollama ps' en vivo
+  Ctrl+C      Salir
+EOF
+}
+
+while getopts ":om:i:w:h" opt; do
+    case "$opt" in
+        o) SHOW_OLLAMA=1 ;;
+        m) CLI_MODE="$OPTARG" ;;
+        i) INTERVAL="$OPTARG" ;;
+        w) WINDOW="$OPTARG" ;;
+        h) usage; exit 0 ;;
+        \?) echo "Opción inválida: -$OPTARG" >&2; usage; exit 1 ;;
+        :)  echo "La opción -$OPTARG requiere un argumento." >&2; usage; exit 1 ;;
+    esac
+done
+shift $((OPTIND - 1))
 
 # ---------- Interactive Arrow-Key Mode Selection ----------
 select_mode_interactive() {
@@ -59,7 +94,7 @@ select_mode_interactive() {
 
     print_menu 0
     local start_time=$(date +%s)
-    
+
     while true; do
         local elapsed=$(( $(date +%s) - start_time ))
         local remaining=$(( 10 - elapsed ))
@@ -99,20 +134,23 @@ select_mode_interactive() {
     MODE="${modes[current]}"
 }
 
-if [[ -z "${SYSMON_MODE:-}" && -t 0 ]]; then
+if [[ -n "$CLI_MODE" ]]; then
+    MODE="$CLI_MODE"
+elif [[ -n "${SYSMON_MODE:-}" ]]; then
+    MODE="$SYSMON_MODE"
+elif [[ -t 0 ]]; then
     select_mode_interactive
 else
-    MODE="${SYSMON_MODE:-default}"
+    MODE="default"
 fi
 
 case "$MODE" in
     default|compact|table|silent|minimal) ;;
-    *) MODE="default";;
+    *) MODE="default" ;;
 esac
 
 # ---------- Temp History & Max Tracking (File-backed Ring Buffers) ----------
 HIST_DIR=$(mktemp -d)
-trap 'rm -rf "$HIST_DIR"' EXIT
 
 record_temp() {
     local key="$1"
@@ -163,11 +201,15 @@ colorize() {
 bar() {
     local pct="$1"
     local width="${2:-20}"
+    local warn="${3:-70}"
+    local crit="${4:-90}"
     [[ "$pct" =~ ^[0-9]+$ ]] || pct=0
+    (( pct < 0 )) && pct=0
+    (( pct > 100 )) && pct=100
     local filled=$(( pct * width / 100 ))
     local empty=$(( width - filled ))
     printf "["
-    colorize "$pct"
+    colorize "$pct" "$warn" "$crit"
     for ((i=0;i<filled;i++)); do printf "█"; done
     printf "%b" "$C_RESET"
     for ((i=0;i<empty;i++)); do printf "░"; done
@@ -278,6 +320,23 @@ gpu_intel_data() {
     done
 }
 
+get_ollama_ps() {
+    if ! command -v ollama >/dev/null 2>&1; then
+        printf "%bollama no instalado en el PATH%b\n" "$C_DIM" "$C_RESET"
+        return
+    fi
+    local out
+    if ! out=$(ollama ps 2>&1); then
+        printf "%bollama ps no disponible (¿servicio activo?)%b\n" "$C_YELLOW" "$C_RESET"
+        return
+    fi
+    if [[ -z "$out" ]]; then
+        printf "%bSin salida de ollama ps%b\n" "$C_DIM" "$C_RESET"
+        return
+    fi
+    printf "%s\n" "$out"
+}
+
 GPU_NVIDIA=0
 GPU_AMD=0
 GPU_INTEL=0
@@ -294,7 +353,7 @@ detect_gpus() {
     done
 }
 
-declare SYS_CPU_USAGE SYS_CPU_TEMP SYS_CPU_FREQ SYS_RAM SYS_NVIDIA SYS_AMD SYS_INTEL
+declare SYS_CPU_USAGE SYS_CPU_TEMP SYS_CPU_FREQ SYS_RAM SYS_NVIDIA SYS_AMD SYS_INTEL SYS_OLLAMA
 
 collect_data() {
     local tmp=$(mktemp -d) || return
@@ -305,6 +364,7 @@ collect_data() {
     (( GPU_NVIDIA )) && gpu_nvidia_data > "$tmp/nvidia" &
     (( GPU_AMD ))    && gpu_amd_data    > "$tmp/amd"    &
     (( GPU_INTEL ))  && gpu_intel_data  > "$tmp/intel"  &
+    (( SHOW_OLLAMA )) && get_ollama_ps  > "$tmp/ollama" &
     wait
 
     SYS_CPU_USAGE=$(<"$tmp/cpu_usage")
@@ -314,6 +374,7 @@ collect_data() {
     (( GPU_NVIDIA )) && SYS_NVIDIA=$(<"$tmp/nvidia")
     (( GPU_AMD ))    && SYS_AMD=$(<"$tmp/amd")
     (( GPU_INTEL ))  && SYS_INTEL=$(<"$tmp/intel")
+    (( SHOW_OLLAMA )) && SYS_OLLAMA=$(<"$tmp/ollama")
     rm -rf "$tmp"
 
     record_temp cpu "$SYS_CPU_TEMP"
@@ -364,7 +425,7 @@ render_cpu() {
     read -r cpu_rolling cpu_max < <(prune_and_max cpu)
 
     printf "%b\n" "${C_BOLD}${C_MAGENTA}▸ CPU${C_RESET}"
-    printf "  Usage:  %s %b%5s%%%b\n" "$(bar "${SYS_CPU_USAGE%.*}")" "$(colorize "$SYS_CPU_USAGE" "$CPU_WARN" "$CPU_CRIT")" "$SYS_CPU_USAGE" "$C_RESET"
+    printf "  Usage:  %s %b%5s%%%b\n" "$(bar "${SYS_CPU_USAGE%.*}" 20 "$CPU_WARN" "$CPU_CRIT")" "$(colorize "$SYS_CPU_USAGE" "$CPU_WARN" "$CPU_CRIT")" "$SYS_CPU_USAGE" "$C_RESET"
     [[ -n "$SYS_CPU_FREQ" ]] && printf "  Freq:   %s GHz\n" "$SYS_CPU_FREQ"
     if [[ -n "$SYS_CPU_TEMP" ]]; then
         printf "  Temp:   %b%s°C%b  %b(5m max: %s°C | all-time max: %s°C)%b\n" \
@@ -379,7 +440,7 @@ render_ram() {
     read -r used total pct avail <<< "$SYS_RAM" || true
     printf "%b\n" "${C_BOLD}${C_MAGENTA}▸ RAM${C_RESET}"
     if [[ -n "${pct:-}" ]]; then
-        printf "  Usage:  %s %b%5s%%%b\n" "$(bar "${pct%.*}")" "$(colorize "$pct" "$RAM_WARN" "$RAM_CRIT")" "$pct" "$C_RESET"
+        printf "  Usage:  %s %b%5s%%%b\n" "$(bar "${pct%.*}" 20 "$RAM_WARN" "$RAM_CRIT")" "$(colorize "$pct" "$RAM_WARN" "$RAM_CRIT")" "$pct" "$C_RESET"
         printf "  Used:   %s GiB / %s GiB\n  Free:   %s GiB\n" "$used" "$total" "$avail"
     else
         printf "  %s\n" "N/A"
@@ -396,7 +457,7 @@ render_gpu() {
         local n_rolling n_max
         read -r n_rolling n_max < <(prune_and_max nvidia)
         printf "  %bNVIDIA%b  %s\n" "$C_BOLD" "$C_RESET" "$(echo "$gname" | xargs)"
-        printf "    Usage:  %s %b%5s%%%b\n" "$(bar "$guse")" "$(colorize "$guse" "$GPU_WARN" "$GPU_CRIT")" "$guse" "$C_RESET"
+        printf "    Usage:  %s %b%5s%%%b\n" "$(bar "$guse" 20 "$GPU_WARN" "$GPU_CRIT")" "$(colorize "$guse" "$GPU_WARN" "$GPU_CRIT")" "$guse" "$C_RESET"
         printf "    Temp:   %b%s°C%b  %b(5m max: %s°C | all-time max: %s°C)%b\n" \
             "$(colorize "$gtemp" "$GPU_WARN" "$GPU_CRIT")" "$gtemp" "$C_RESET" "$C_DIM" "$n_rolling" "$n_max" "$C_RESET"
         printf "    VRAM:   %s MiB / %s MiB\n" "$(echo "$gmem_used" | xargs)" "$(echo "$gmem_total" | xargs)"
@@ -409,7 +470,7 @@ render_gpu() {
             read -r a_rolling a_max < <(prune_and_max amd)
             printf "  %bAMD%b  %s\n" "$C_BOLD" "$C_RESET" "${aname:-amdgpu}"
             [[ "$abusy" != "N/A" && -n "$abusy" ]] && \
-                printf "    Usage:  %s %b%5s%%%b\n" "$(bar "$abusy")" "$(colorize "$abusy" "$GPU_WARN" "$GPU_CRIT")" "$abusy" "$C_RESET"
+                printf "    Usage:  %s %b%5s%%%b\n" "$(bar "$abusy" 20 "$GPU_WARN" "$GPU_CRIT")" "$(colorize "$abusy" "$GPU_WARN" "$GPU_CRIT")" "$abusy" "$C_RESET"
             [[ "$atemp" != "N/A" && -n "$atemp" ]] && \
                 printf "    Temp:   %b%s°C%b  %b(5m max: %s°C | all-time max: %s°C)%b\n" \
                     "$(colorize "$atemp" "$GPU_WARN" "$GPU_CRIT")" "$atemp" "$C_RESET" "$C_DIM" "$a_rolling" "$a_max" "$C_RESET"
@@ -430,22 +491,29 @@ render_gpu() {
     (( !GPU_NVIDIA && !GPU_AMD && !GPU_INTEL )) && printf "  %s\n" "No GPU tool detected"
 }
 
+render_ollama() {
+    (( SHOW_OLLAMA )) || return 0
+    printf "\n%b\n" "${C_BOLD}${C_MAGENTA}▸ Ollama (ollama ps)${C_RESET}"
+    while IFS= read -r line; do
+        printf "  %s\n" "$line"
+    done <<< "${SYS_OLLAMA:-}"
+}
+
 render_default() {
     printf "%b\n" "${C_BOLD}${C_CYAN}════════════════ System Monitor ════════════════${C_RESET}"
-    printf "%b\n\n" "${C_DIM}$(date '+%Y-%m-%d %H:%M:%S') • Thresholds [CPU: ${CPU_WARN}/${CPU_CRIT}°C, GPU: ${GPU_WARN}/${GPU_CRIT}°C]%b\n" "${C_RESET}"
+    printf "%b\n\n" "${C_DIM}$(date '+%Y-%m-%d %H:%M:%S') • Thresholds [CPU: ${CPU_WARN}/${CPU_CRIT}°C, GPU: ${GPU_WARN}/${GPU_CRIT}°C] • [o] Ollama: $( (( SHOW_OLLAMA )) && echo ON || echo OFF )%b\n" "${C_RESET}"
     render_cpu; printf "\n"; render_ram; printf "\n"; render_gpu
-    printf "\n%b\n" "${C_DIM}Window: ${WINDOW}s  •  Press Ctrl+C to exit${C_RESET}"
+    printf "\n%b\n" "${C_DIM}Window: ${WINDOW}s  •  Press 'o' to toggle ollama ps  •  Ctrl+C to exit${C_RESET}"
 }
 
 render_compact() {
     local cpu_t="${SYS_CPU_TEMP:-N/A}°C"
     local used total pct avail; read -r used total pct avail <<< "$SYS_RAM" || true
-    local ram_pct="${pct:-N/A}%"
     local gpu_summary=$(get_all_gpus_summary)
 
-    printf "%b[%s]%b\n" "$C_CYAN" "$(date '+%Y-%m-%d %H:%M:%S')" "$C_RESET"
-    printf "  CPU:  %b%5.1f%%%b (%s) %s\n" "$(colorize "${SYS_CPU_USAGE:-0}" "$CPU_WARN" "$CPU_CRIT")" "${SYS_CPU_USAGE:-0}" "$C_RESET" "$cpu_t" "$(bar "${SYS_CPU_USAGE%.*}" 15)"
-    printf "  RAM:  %b%5.1f%%%b (%s/%s GiB) %s\n" "$(colorize "${pct:-0}" "$RAM_WARN" "$RAM_CRIT")" "${pct:-0}" "$C_RESET" "$used" "$total" "$(bar "${pct%.*}" 15)"
+    printf "%b[%s]%b %b[o: %s]%b\n" "$C_CYAN" "$(date '+%Y-%m-%d %H:%M:%S')" "$C_RESET" "$C_DIM" "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )" "$C_RESET"
+    printf "  CPU:  %b%5.1f%%%b (%s) %s\n" "$(colorize "${SYS_CPU_USAGE:-0}" "$CPU_WARN" "$CPU_CRIT")" "${SYS_CPU_USAGE:-0}" "$C_RESET" "$cpu_t" "$(bar "${SYS_CPU_USAGE%.*}" 15 "$CPU_WARN" "$CPU_CRIT")"
+    printf "  RAM:  %b%5.1f%%%b (%s/%s GiB) %s\n" "$(colorize "${pct:-0}" "$RAM_WARN" "$RAM_CRIT")" "${pct:-0}" "$C_RESET" "$used" "$total" "$(bar "${pct%.*}" 15 "$RAM_WARN" "$RAM_CRIT")"
     printf "  GPU:  %s\n" "$gpu_summary"
 }
 
@@ -457,8 +525,7 @@ render_table() {
     printf "%b\n" "${C_BOLD}${C_CYAN}┌──────────┬────────┬─────────┬──────────────────────────────────────────┐${C_RESET}"
     printf "%b\n" "${C_BOLD}${C_CYAN}│ Comp     │ Usage  │ Temp    │ Details                                  │${C_RESET}"
     printf "%b\n" "${C_BOLD}${C_CYAN}├──────────┼────────┼─────────┼──────────────────────────────────────────┤${C_RESET}"
-    
-    # CPU row (plain text formatting first, color wrapped outside for 100% alignment)
+
     local cpu_u_txt=$(printf "%5.1f%%" "${SYS_CPU_USAGE:-0}")
     local cpu_t_txt=$(printf "%3s°C" "${SYS_CPU_TEMP:-N/A}")
     printf "│ %-8s │ %b%s%b │ %b%s%b   │ Freq: %-6s GHz (5m max: %s°C)       │\n" \
@@ -467,14 +534,12 @@ render_table() {
         "$(colorize "${SYS_CPU_TEMP:-0}" "$CPU_WARN" "$CPU_CRIT")" "$cpu_t_txt" "$C_RESET" \
         "${SYS_CPU_FREQ:-N/A}" "$cpu_rolling"
 
-    # RAM row
     local ram_u_txt=$(printf "%5.1f%%" "${pct:-0}")
     printf "│ %-8s │ %b%s%b │ %-7s │ Used: %s / %s GiB                 │\n" \
         "RAM" \
         "$(colorize "${pct:-0}" "$RAM_WARN" "$RAM_CRIT")" "$ram_u_txt" "$C_RESET" \
         "N/A" "$used" "$total"
 
-    # GPU rows
     if (( GPU_NVIDIA )) && [[ -n "${SYS_NVIDIA:-}" ]]; then
         local guse gtemp gmem_used gmem_total; IFS=',' read -r guse gtemp gmem_used gmem_total _ <<< "$SYS_NVIDIA" || true
         guse=$(echo "$guse" | xargs); gtemp=$(echo "$gtemp" | xargs)
@@ -515,9 +580,9 @@ render_table() {
 }
 
 render_silent() {
-    printf "%b[%s]%b %b[Silent Mode Active]%b Monitoring system for critical alerts (CPU >= %s°C, GPU >= %s°C)... Press Ctrl+C to exit.\n" \
+    printf "%b[%s]%b %b[Silent Mode Active]%b Monitoring system for critical alerts (CPU >= %s°C, GPU >= %s°C) • [o] Ollama: %s... Press Ctrl+C to exit.\n" \
         "$C_CYAN" "$(date '+%Y-%m-%d %H:%M:%S')" "$C_RESET" \
-        "$C_BOLD$C_YELLOW" "$C_RESET" "$CPU_CRIT" "$GPU_CRIT"
+        "$C_BOLD$C_YELLOW" "$C_RESET" "$CPU_CRIT" "$GPU_CRIT" "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )"
 }
 
 render_minimal() {
@@ -526,11 +591,27 @@ render_minimal() {
     [[ -n "${pct:-}" ]] && ram_pct="${pct}%"
     local gpu_summary=$(get_all_gpus_summary)
 
-    printf "[%s] CPU: %s%% (%s) | GPU: %s | RAM: %s (%sGiB)\n" \
-        "$(date '+%H:%M:%S')" "${SYS_CPU_USAGE:-0}" "$cpu_t" "$gpu_summary" "$ram_pct" "$used"
+    printf "[%s] CPU: %s%% (%s) | GPU: %s | RAM: %s (%sGiB) | Ollama: %s\n" \
+        "$(date '+%H:%M:%S')" "${SYS_CPU_USAGE:-0}" "$cpu_t" "$gpu_summary" "$ram_pct" "$used" "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )"
 }
 
 # ---------- Execution Flow ----------
+render_screen() {
+    printf '\033[H'
+    {
+        case "$MODE" in
+            default) render_default ;;
+            compact) render_compact ;;
+            table)   render_table ;;
+            silent)  render_silent ;;
+            minimal) render_minimal ;;
+            *)       render_default ;;
+        esac
+        render_ollama
+    } | sed 's/$/\x1b[K/'
+    printf '\033[J'
+}
+
 run_once() {
     collect_data
     [[ -n "${SYS_CPU_TEMP:-}" ]] && show_alert "CPU" "$SYS_CPU_TEMP" "$CPU_CRIT"
@@ -548,23 +629,7 @@ run_once() {
         done <<< "${SYS_INTEL:-}"
     fi
 
-    case "$MODE" in
-        default) render_default ;;
-        compact) render_compact ;;
-        table)   render_table ;;
-        silent)  render_silent ;;
-        minimal) render_minimal ;;
-        *)       render_default ;;
-    esac
-}
-
-run_interval_handler() {
-    local start=$(date +%s.%N)
-    run_once
-    local end=$(date +%s.%N)
-    local tosleep
-    tosleep=$(awk -v s="$start" -v e="$end" -v i="$INTERVAL" 'BEGIN { t = i - (e - s); if (t < 0) t = 0; printf "%.3f", t }')
-    sleep "$tosleep"
+    render_screen
 }
 
 # ---------- Main ----------
@@ -578,18 +643,45 @@ if [[ ! -t 1 ]]; then
     exit 0
 fi
 
+if [[ -t 0 ]]; then
+    SAVED_STTY=$(stty -g 2>/dev/null || true)
+fi
+
 cleanup() {
+    [[ -n "${SAVED_STTY:-}" ]] && stty "$SAVED_STTY" 2>/dev/null || true
+    [[ -n "${HIST_DIR:-}" && -d "${HIST_DIR:-}" ]] && rm -rf "$HIST_DIR"
     printf "%b\n" "$C_RESET"
     tput cnorm 2>/dev/null || true
     exit 0
 }
 trap cleanup INT TERM EXIT
 
+if [[ -t 0 ]]; then
+    stty -icanon -echo 2>/dev/null || true
+fi
+
 tput civis 2>/dev/null || true
-printf '\033[2J'
+printf '\033[2J\033[H'
 
 while true; do
-    printf '\033[H'
-    run_interval_handler
-    printf '\033[J'
+    run_once
+
+    if [[ -t 0 ]]; then
+        timeout_val="$INTERVAL"
+        [[ "$timeout_val" =~ ^[0-9]+(\.[0-9]+)?$ ]] || timeout_val=1
+        key=""
+        if IFS= read -t "$timeout_val" -rsn1 key 2>/dev/null; then
+            if [[ "$key" == "o" || "$key" == "O" ]]; then
+                if (( SHOW_OLLAMA )); then
+                    SHOW_OLLAMA=0
+                else
+                    SHOW_OLLAMA=1
+                    SYS_OLLAMA=$(get_ollama_ps)
+                fi
+                render_screen
+            fi
+        fi
+    else
+        sleep "$INTERVAL"
+    fi
 done
