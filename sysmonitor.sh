@@ -386,12 +386,23 @@ get_disk_space() {
         [[ -z "$fs" ]] && continue
         [[ "$fs" == /dev/* ]] || continue
         local raw_dev=$(basename "$fs")
+        local dev_label="$raw_dev"
+        if [[ "$raw_dev" == mapper* || "$fs" == */mapper/* ]]; then
+            dev_label="${raw_dev//--/-}"
+        fi
+
         local base_dev="$raw_dev"
         if [[ "$raw_dev" =~ (nvme[0-9]+n[0-9]+) ]]; then
-            base_dev="${BASH_REMATCH[1]}"
+            base_dev="${BASH_REMATCH[1]:-$raw_dev}"
         elif [[ "$raw_dev" =~ (sd[a-z]) ]]; then
-            base_dev="${BASH_REMATCH[1]}"
+            base_dev="${BASH_REMATCH[1]:-$raw_dev}"
+        elif [[ "$fs" == */mapper/* ]]; then
+            base_dev=$(lsblk -no pkname "$fs" 2>/dev/null | head -n1)
+            [[ -z "$base_dev" ]] && base_dev="sda"
+        else
+            base_dev="${raw_dev%%[0-9]*}"
         fi
+
         local temp="N/A"
         if [[ "$base_dev" =~ nvme[0-9] ]]; then
             local nvme_num="${base_dev%%n*}"
@@ -412,7 +423,7 @@ get_disk_space() {
             done
         fi
         pcent="${pcent%\%}"
-        printf "%s|%s|%s|%s|%s|%s|%s\n" "$fs" "$mount" "$used" "$size" "$pcent" "$base_dev" "$temp"
+        printf "%s|%s|%s|%s|%s|%s|%s\n" "$fs" "$mount" "$used" "$size" "$pcent" "$dev_label" "$temp"
     done
 }
 
@@ -537,14 +548,16 @@ get_all_gpus_summary() {
 # ---------- Rendering Functions ----------
 render_disks() {
     (( SHOW_DISKS )) || return 0
-    printf "%b\n" "${C_BOLD}${C_MAGENTA}▸ Discos Duros (Almacenamiento, I/O y Temperatura)${C_RESET}"
+    printf "%b\n" "${C_BOLD}${C_MAGENTA}▸ Hard Drives (Storage, I/O & Temperature)${C_RESET}"
     if [[ -n "${SYS_DISKS_SPACE:-}" ]]; then
-        while IFS='|' read -r fs mount used total pct dev_name temp; do
+        while IFS='|' read -r fs mount used total pct dev_label temp; do
             [[ -z "$fs" ]] && continue
             local r_rate="0 KiB/s" w_rate="0 KiB/s"
             if [[ -n "${SYS_DISKS_IO:-}" ]]; then
                 while IFS='|' read -r idev irate_r irate_w; do
-                    if [[ "$idev" == "$dev_name" || "$fs" == *"$idev"* ]]; then
+                    local raw_base="${dev_label%%[0-9]*}"
+                    [[ "$dev_label" =~ nvme[0-9]+n[0-9]+ ]] && raw_base="${BASH_REMATCH[1]:-$dev_label}"
+                    if [[ "$idev" == "$dev_label" || "$idev" == "$raw_base" || "$fs" == *"$idev"* ]]; then
                         r_rate=$(format_rate "$irate_r")
                         w_rate=$(format_rate "$irate_w")
                         break
@@ -557,8 +570,8 @@ render_disks() {
                 t_color=$(colorize "$temp" "$DISK_WARN" "$DISK_CRIT")
                 temp_str=$(printf "  Temp: %b%s°C%b" "$t_color" "$temp" "$C_RESET")
             fi
-            printf "  %b%-10s%b %-16s (%-12s) %s  %b%3s%%%b  (Used: %-7s / %-7s)%b\n" \
-                "$C_BOLD$C_CYAN" "[$dev_name]" "$C_RESET" \
+            printf "  %b%-14s%b %-16s (%-12s) %s  %b%3s%%%b  (Used: %-7s / %-7s)%b\n" \
+                "$C_BOLD$C_CYAN" "[$dev_label]" "$C_RESET" \
                 "$fs" "$mount" \
                 "$(bar "${pct:-0}" 12 "$DISK_WARN" "$DISK_CRIT")" \
                 "$(colorize "${pct:-0}" "$DISK_WARN" "$DISK_CRIT")" "${pct:-0}" "$C_RESET" \
@@ -566,7 +579,7 @@ render_disks() {
                 "$temp_str"
             printf "    I/O:  %bR:%b %-10s  %bW:%b %-10s\n" \
                 "$C_DIM" "$C_RESET" "$r_rate" "$C_DIM" "$C_RESET" "$w_rate"
-        done <<< "$SYS_DISKS_SPACE"
+        done <<< "${SYS_DISKS_SPACE:-}"
     else
         printf "  %s\n" "N/A"
     fi
