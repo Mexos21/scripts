@@ -501,7 +501,8 @@ render_ollama() {
 
 render_default() {
     printf "%b\n" "${C_BOLD}${C_CYAN}════════════════ System Monitor ════════════════${C_RESET}"
-    printf "%b\n\n" "${C_DIM}$(date '+%Y-%m-%d %H:%M:%S') • Thresholds [CPU: ${CPU_WARN}/${CPU_CRIT}°C, GPU: ${GPU_WARN}/${GPU_CRIT}°C] • [o] Ollama: $( (( SHOW_OLLAMA )) && echo ON || echo OFF )%b\n" "${C_RESET}"
+    printf "%b • Thresholds [CPU: ${CPU_WARN}/${CPU_CRIT}°C, GPU: ${GPU_WARN}/${GPU_CRIT}°C] • [o] Ollama: %s%b\n\n" \
+        "${C_DIM}$(date '+%Y-%m-%d %H:%M:%S')" "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )" "${C_RESET}"
     render_cpu; printf "\n"; render_ram; printf "\n"; render_gpu
     printf "\n%b\n" "${C_DIM}Window: ${WINDOW}s  •  Press 'o' to toggle ollama ps  •  Ctrl+C to exit${C_RESET}"
 }
