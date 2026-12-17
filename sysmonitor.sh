@@ -19,6 +19,12 @@ C_MAGENTA="\033[35m"
 
 INTERVAL="${SYSMON_INTERVAL:-1}"
 WINDOW="${SYSMON_WINDOW:-300}"
+
+# ---------- Component Visibility Flags ----------
+SHOW_CPU="${SYSMON_CPU:-1}"
+SHOW_RAM="${SYSMON_RAM:-1}"
+SHOW_GPU="${SYSMON_GPU:-1}"
+SHOW_DISKS="${SYSMON_DISKS:-0}"
 SHOW_OLLAMA="${SYSMON_OLLAMA:-0}"
 
 # ---------- Custom Thresholds (via Env or Defaults) ----------
@@ -28,30 +34,38 @@ GPU_WARN="${SYSMON_GPU_WARN:-70}"
 GPU_CRIT="${SYSMON_GPU_CRIT:-90}"
 RAM_WARN="${SYSMON_RAM_WARN:-75}"
 RAM_CRIT="${SYSMON_RAM_CRIT:-90}"
+DISK_WARN="${SYSMON_DISK_WARN:-75}"
+DISK_CRIT="${SYSMON_DISK_CRIT:-90}"
 
 CLI_MODE=""
 SAVED_STTY=""
 
 usage() {
     cat <<EOF
-Uso: $(basename "$0") [-o] [-m modo] [-i seg] [-w seg] [-h]
+Uso: $(basename "$0") [-o] [-d] [-m modo] [-i seg] [-w seg] [-h]
 
 Opciones:
-  -o          Muestra la salida de 'ollama ps' debajo del monitor al iniciar
+  -o          Muestra la salida de 'ollama ps' al iniciar
+  -d          Muestra la información de discos duros al iniciar
   -m MODO     Modo inicial: default | compact | table | silent | minimal
   -i SEG      Intervalo de refresco en segundos (por defecto: ${INTERVAL})
   -w SEG      Ventana de historial en segundos (por defecto: ${WINDOW})
   -h          Muestra esta ayuda
 
 Durante la ejecución interactiva:
-  o / O       Muestra u oculta 'ollama ps' en vivo
+  c / C       Muestra u oculta CPU
+  r / R       Muestra u oculta RAM
+  g / G       Muestra u oculta GPU
+  d / D       Muestra u oculta Discos Duros (Espacio e I/O)
+  o / O       Muestra u oculta 'ollama ps'
   Ctrl+C      Salir
 EOF
 }
 
-while getopts ":om:i:w:h" opt; do
+while getopts ":om:i:w:hd" opt; do
     case "$opt" in
         o) SHOW_OLLAMA=1 ;;
+        d) SHOW_DISKS=1 ;;
         m) CLI_MODE="$OPTARG" ;;
         i) INTERVAL="$OPTARG" ;;
         w) WINDOW="$OPTARG" ;;
@@ -367,6 +381,74 @@ get_ollama_ps() {
     printf "%s\n" "$out"
 }
 
+get_disk_space() {
+    df -h -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs -x debugfs -x tracefs -x configfs -x securityfs 2>/dev/null | tail -n +2 | while read -r fs size used avail pcent mount; do
+        [[ -z "$fs" ]] && continue
+        [[ "$fs" == /dev/* ]] || continue
+        local raw_dev=$(basename "$fs")
+        local base_dev="$raw_dev"
+        if [[ "$raw_dev" =~ (nvme[0-9]+n[0-9]+) ]]; then
+            base_dev="${BASH_REMATCH[1]}"
+        elif [[ "$raw_dev" =~ (sd[a-z]) ]]; then
+            base_dev="${BASH_REMATCH[1]}"
+        fi
+        local temp="N/A"
+        if [[ "$base_dev" =~ nvme[0-9] ]]; then
+            local nvme_num="${base_dev%%n*}"
+            for h in /sys/class/nvme/"$nvme_num"/device/hwmon/hwmon*; do
+                [[ -r "$h/temp1_input" ]] && { temp=$(( $(<"$h/temp1_input") / 1000 )); break; }
+            done
+            if [[ "$temp" == "N/A" ]]; then
+                for h in /sys/class/hwmon/hwmon*; do
+                    if grep -qi "nvme" "$h/name" 2>/dev/null && [[ -r "$h/temp1_input" ]]; then
+                        temp=$(( $(<"$h/temp1_input") / 1000 ))
+                        break
+                    fi
+                done
+            fi
+        elif [[ "$base_dev" =~ sd[a-z] ]]; then
+            for h in /sys/class/block/"$base_dev"/device/hwmon/hwmon*; do
+                [[ -r "$h/temp1_input" ]] && { temp=$(( $(<"$h/temp1_input") / 1000 )); break; }
+            done
+        fi
+        pcent="${pcent%\%}"
+        printf "%s|%s|%s|%s|%s|%s|%s\n" "$fs" "$mount" "$used" "$size" "$pcent" "$base_dev" "$temp"
+    done
+}
+
+get_disk_io() {
+    local -A r1 w1
+    while read -r dev rsect wsect; do
+        [[ "$dev" =~ ^(sd[a-z]|nvme[0-9]n[0-9]|vd[a-z]) ]] || continue
+        r1["$dev"]=$rsect
+        w1["$dev"]=$wsect
+    done < <(awk '{print $3, $6, $10}' /proc/diskstats)
+
+    sleep 0.2
+
+    while read -r dev rsect wsect; do
+        [[ "$dev" =~ ^(sd[a-z]|nvme[0-9]n[0-9]|vd[a-z]) ]] || continue
+        local dr=$(( rsect - ${r1["$dev"]:-0} ))
+        local dw=$(( wsect - ${w1["$dev"]:-0} ))
+        local kb_r=$(( dr / 2 ))
+        local kb_w=$(( dw / 2 ))
+        local rate_r=$(( kb_r * 5 ))
+        local rate_w=$(( kb_w * 5 ))
+        printf "%s|%d|%d\n" "$dev" "$rate_r" "$rate_w"
+    done < <(awk '{print $3, $6, $10}' /proc/diskstats)
+}
+
+format_rate() {
+    local kb="$1"
+    if (( kb > 1024 * 1024 )); then
+        awk -v k="$kb" 'BEGIN { printf "%.1f GiB/s", k / 1024 / 1024 }'
+    elif (( kb > 1024 )); then
+        awk -v k="$kb" 'BEGIN { printf "%.1f MiB/s", k / 1024 }'
+    else
+        printf "%d KiB/s" "$kb"
+    fi
+}
+
 GPU_NVIDIA=0
 GPU_AMD=0
 GPU_INTEL=0
@@ -383,31 +465,34 @@ detect_gpus() {
     done
 }
 
-declare SYS_CPU_USAGE SYS_CPU_TEMP SYS_CPU_FREQ SYS_RAM SYS_NVIDIA SYS_AMD SYS_INTEL SYS_OLLAMA
+declare SYS_CPU_USAGE SYS_CPU_TEMP SYS_CPU_FREQ SYS_RAM SYS_NVIDIA SYS_AMD SYS_INTEL SYS_DISKS_SPACE SYS_DISKS_IO SYS_OLLAMA
 
 collect_data() {
     local tmp=$(mktemp -d) || return
-    get_cpu_usage > "$tmp/cpu_usage" &
-    get_cpu_temp  > "$tmp/cpu_temp"  &
-    get_cpu_freq  > "$tmp/cpu_freq"  &
-    get_ram       > "$tmp/ram"       &
-    (( GPU_NVIDIA )) && gpu_nvidia_data > "$tmp/nvidia" &
-    (( GPU_AMD ))    && gpu_amd_data    > "$tmp/amd"    &
-    (( GPU_INTEL ))  && gpu_intel_data  > "$tmp/intel"  &
+    (( SHOW_CPU )) && { get_cpu_usage > "$tmp/cpu_usage" & get_cpu_temp > "$tmp/cpu_temp" & get_cpu_freq > "$tmp/cpu_freq" & }
+    (( SHOW_RAM )) && get_ram > "$tmp/ram" &
+    (( SHOW_GPU && GPU_NVIDIA )) && gpu_nvidia_data > "$tmp/nvidia" &
+    (( SHOW_GPU && GPU_AMD ))    && gpu_amd_data    > "$tmp/amd"    &
+    (( SHOW_GPU && GPU_INTEL ))  && gpu_intel_data  > "$tmp/intel"  &
+    (( SHOW_DISKS )) && { get_disk_space > "$tmp/disk_space" & get_disk_io > "$tmp/disk_io" & }
     (( SHOW_OLLAMA )) && get_ollama_ps  > "$tmp/ollama" &
     wait
 
-    SYS_CPU_USAGE=$(<"$tmp/cpu_usage")
-    SYS_CPU_TEMP=$(<"$tmp/cpu_temp")
-    SYS_CPU_FREQ=$(<"$tmp/cpu_freq")
-    SYS_RAM=$(<"$tmp/ram")
-    (( GPU_NVIDIA )) && SYS_NVIDIA=$(<"$tmp/nvidia")
-    (( GPU_AMD ))    && SYS_AMD=$(<"$tmp/amd")
-    (( GPU_INTEL ))  && SYS_INTEL=$(<"$tmp/intel")
-    (( SHOW_OLLAMA )) && SYS_OLLAMA=$(<"$tmp/ollama")
+    [[ -f "$tmp/cpu_usage" ]] && SYS_CPU_USAGE=$(<"$tmp/cpu_usage")
+    [[ -f "$tmp/cpu_temp" ]]  && SYS_CPU_TEMP=$(<"$tmp/cpu_temp")
+    [[ -f "$tmp/cpu_freq" ]]  && SYS_CPU_FREQ=$(<"$tmp/cpu_freq")
+    [[ -f "$tmp/ram" ]]       && SYS_RAM=$(<"$tmp/ram")
+    (( GPU_NVIDIA )) && [[ -f "$tmp/nvidia" ]] && SYS_NVIDIA=$(<"$tmp/nvidia")
+    (( GPU_AMD ))    && [[ -f "$tmp/amd" ]]    && SYS_AMD=$(<"$tmp/amd")
+    (( GPU_INTEL ))  && [[ -f "$tmp/intel" ]]  && SYS_INTEL=$(<"$tmp/intel")
+    (( SHOW_DISKS )) && {
+        [[ -f "$tmp/disk_space" ]] && SYS_DISKS_SPACE=$(<"$tmp/disk_space")
+        [[ -f "$tmp/disk_io" ]]    && SYS_DISKS_IO=$(<"$tmp/disk_io")
+    }
+    (( SHOW_OLLAMA )) && [[ -f "$tmp/ollama" ]] && SYS_OLLAMA=$(<"$tmp/ollama")
     rm -rf "$tmp"
 
-    record_temp cpu "$SYS_CPU_TEMP"
+    [[ -n "${SYS_CPU_TEMP:-}" ]] && record_temp cpu "$SYS_CPU_TEMP"
     if (( GPU_NVIDIA )) && [[ -n "${SYS_NVIDIA:-}" ]]; then
         record_temp nvidia "$(echo "$SYS_NVIDIA" | awk -F, '{gsub(/ /,"",$2); print $2}')"
     fi
@@ -446,6 +531,44 @@ get_all_gpus_summary() {
     else
         local IFS=", "
         echo "${summaries[*]}"
+    fi
+}
+
+# ---------- Rendering Functions ----------
+render_disks() {
+    (( SHOW_DISKS )) || return 0
+    printf "%b\n" "${C_BOLD}${C_MAGENTA}▸ Discos Duros (Almacenamiento, I/O y Temperatura)${C_RESET}"
+    if [[ -n "${SYS_DISKS_SPACE:-}" ]]; then
+        while IFS='|' read -r fs mount used total pct dev_name temp; do
+            [[ -z "$fs" ]] && continue
+            local r_rate="0 KiB/s" w_rate="0 KiB/s"
+            if [[ -n "${SYS_DISKS_IO:-}" ]]; then
+                while IFS='|' read -r idev irate_r irate_w; do
+                    if [[ "$idev" == "$dev_name" || "$fs" == *"$idev"* ]]; then
+                        r_rate=$(format_rate "$irate_r")
+                        w_rate=$(format_rate "$irate_w")
+                        break
+                    fi
+                done <<< "$SYS_DISKS_IO"
+            fi
+            local temp_str=""
+            if [[ -n "$temp" && "$temp" != "N/A" ]]; then
+                local t_color
+                t_color=$(colorize "$temp" "$DISK_WARN" "$DISK_CRIT")
+                temp_str=$(printf "  Temp: %b%s°C%b" "$t_color" "$temp" "$C_RESET")
+            fi
+            printf "  %b%-10s%b %-16s (%-12s) %s  %b%3s%%%b  (Used: %-7s / %-7s)%b\n" \
+                "$C_BOLD$C_CYAN" "[$dev_name]" "$C_RESET" \
+                "$fs" "$mount" \
+                "$(bar "${pct:-0}" 12 "$DISK_WARN" "$DISK_CRIT")" \
+                "$(colorize "${pct:-0}" "$DISK_WARN" "$DISK_CRIT")" "${pct:-0}" "$C_RESET" \
+                "$used" "$total" \
+                "$temp_str"
+            printf "    I/O:  %bR:%b %-10s  %bW:%b %-10s\n" \
+                "$C_DIM" "$C_RESET" "$r_rate" "$C_DIM" "$C_RESET" "$w_rate"
+        done <<< "$SYS_DISKS_SPACE"
+    else
+        printf "  %s\n" "N/A"
     fi
 }
 
@@ -531,21 +654,64 @@ render_ollama() {
 
 render_default() {
     printf "%b\n" "${C_BOLD}${C_CYAN}════════════════ System Monitor ════════════════${C_RESET}"
-    printf "%b • Thresholds [CPU: ${CPU_WARN}/${CPU_CRIT}°C, GPU: ${GPU_WARN}/${GPU_CRIT}°C] • [o] Ollama: %s%b\n\n" \
-        "${C_DIM}$(date '+%Y-%m-%d %H:%M:%S')" "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )" "${C_RESET}"
-    render_cpu; printf "\n"; render_ram; printf "\n"; render_gpu
-    printf "\n%b\n" "${C_DIM}Window: ${WINDOW}s  •  Press 'o' to toggle ollama ps  •  Ctrl+C to exit${C_RESET}"
+    printf "%b • Thresholds [CPU: ${CPU_WARN}/${CPU_CRIT}°C, GPU: ${GPU_WARN}/${GPU_CRIT}°C] • [c:%s r:%s g:%s d:%s o:%s]%b\n\n" \
+        "${C_DIM}$(date '+%Y-%m-%d %H:%M:%S')" \
+        "$( (( SHOW_CPU )) && echo ON || echo OFF )" \
+        "$( (( SHOW_RAM )) && echo ON || echo OFF )" \
+        "$( (( SHOW_GPU )) && echo ON || echo OFF )" \
+        "$( (( SHOW_DISKS )) && echo ON || echo OFF )" \
+        "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )" \
+        "${C_RESET}"
+    
+    local first=1
+    if (( SHOW_CPU )); then
+        render_cpu
+        first=0
+    fi
+    if (( SHOW_RAM )); then
+        (( first )) || printf "\n"
+        render_ram
+        first=0
+    fi
+    if (( SHOW_GPU )); then
+        (( first )) || printf "\n"
+        render_gpu
+        first=0
+    fi
+    if (( SHOW_DISKS )); then
+        (( first )) || printf "\n"
+        render_disks
+        first=0
+    fi
+    printf "\n%b\n" "${C_DIM}Window: ${WINDOW}s  •  Toggles: [c]CPU [r]RAM [g]GPU [d]Disks [o]Ollama  •  Ctrl+C to exit${C_RESET}"
 }
 
 render_compact() {
-    local cpu_t="${SYS_CPU_TEMP:-N/A}°C"
-    local used total pct avail; read -r used total pct avail <<< "$SYS_RAM" || true
-    local gpu_summary=$(get_all_gpus_summary)
-
-    printf "%b[%s]%b %b[o: %s]%b\n" "$C_CYAN" "$(date '+%Y-%m-%d %H:%M:%S')" "$C_RESET" "$C_DIM" "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )" "$C_RESET"
-    printf "  CPU:  %b%5.1f%%%b (%s) %s\n" "$(colorize "${SYS_CPU_USAGE:-0}" "$CPU_WARN" "$CPU_CRIT")" "${SYS_CPU_USAGE:-0}" "$C_RESET" "$cpu_t" "$(bar "${SYS_CPU_USAGE%.*}" 15 "$CPU_WARN" "$CPU_CRIT")"
-    printf "  RAM:  %b%5.1f%%%b (%s/%s GiB) %s\n" "$(colorize "${pct:-0}" "$RAM_WARN" "$RAM_CRIT")" "${pct:-0}" "$C_RESET" "$used" "$total" "$(bar "${pct%.*}" 15 "$RAM_WARN" "$RAM_CRIT")"
-    printf "  GPU:  %s\n" "$gpu_summary"
+    printf "%b[%s]%b %b[c:%s r:%s g:%s d:%s o:%s]%b\n" "$C_CYAN" "$(date '+%Y-%m-%d %H:%M:%S')" "$C_RESET" "$C_DIM" \
+        "$( (( SHOW_CPU )) && echo ON || echo OFF )" \
+        "$( (( SHOW_RAM )) && echo ON || echo OFF )" \
+        "$( (( SHOW_GPU )) && echo ON || echo OFF )" \
+        "$( (( SHOW_DISKS )) && echo ON || echo OFF )" \
+        "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )" "$C_RESET"
+    
+    if (( SHOW_CPU )); then
+        local cpu_t="${SYS_CPU_TEMP:-N/A}°C"
+        printf "  CPU:  %b%5.1f%%%b (%s) %s\n" "$(colorize "${SYS_CPU_USAGE:-0}" "$CPU_WARN" "$CPU_CRIT")" "${SYS_CPU_USAGE:-0}" "$C_RESET" "$cpu_t" "$(bar "${SYS_CPU_USAGE%.*}" 15 "$CPU_WARN" "$CPU_CRIT")"
+    fi
+    if (( SHOW_RAM )); then
+        local used total pct avail; read -r used total pct avail <<< "$SYS_RAM" || true
+        printf "  RAM:  %b%5.1f%%%b (%s/%s GiB) %s\n" "$(colorize "${pct:-0}" "$RAM_WARN" "$RAM_CRIT")" "${pct:-0}" "$C_RESET" "$used" "$total" "$(bar "${pct%.*}" 15 "$RAM_WARN" "$RAM_CRIT")"
+    fi
+    if (( SHOW_GPU )); then
+        local gpu_summary=$(get_all_gpus_summary)
+        printf "  GPU:  %s\n" "$gpu_summary"
+    fi
+    if (( SHOW_DISKS )) && [[ -n "${SYS_DISKS_SPACE:-}" ]]; then
+        while IFS='|' read -r fs mount _ _ pct; do
+            [[ -z "$fs" ]] && continue
+            printf "  DISK: %-10s (%s) %b%5s%%%b\n" "$fs" "$mount" "$(colorize "${pct:-0}" "$DISK_WARN" "$DISK_CRIT")" "${pct:-0}" "$C_RESET"
+        done <<< "$SYS_DISKS_SPACE"
+    fi
 }
 
 render_table() {
@@ -617,13 +783,21 @@ render_silent() {
 }
 
 render_minimal() {
-    local cpu_t="${SYS_CPU_TEMP:-N/A}°C" ram_pct="N/A"
-    local used total pct avail; read -r used total pct avail <<< "$SYS_RAM" || true
-    [[ -n "${pct:-}" ]] && ram_pct="${pct}%"
-    local gpu_summary=$(get_all_gpus_summary)
-
-    printf "[%s] CPU: %s%% (%s) | GPU: %s | RAM: %s (%sGiB) | Ollama: %s\n" \
-        "$(date '+%H:%M:%S')" "${SYS_CPU_USAGE:-0}" "$cpu_t" "$gpu_summary" "$ram_pct" "$used" "$( (( SHOW_OLLAMA )) && echo ON || echo OFF )"
+    local parts=()
+    (( SHOW_CPU )) && parts+=("CPU: ${SYS_CPU_USAGE:-0}% (${SYS_CPU_TEMP:-N/A}°C)")
+    (( SHOW_GPU )) && parts+=("GPU: $(get_all_gpus_summary)")
+    if (( SHOW_RAM )); then
+        local used total pct avail; read -r used total pct avail <<< "$SYS_RAM" || true
+        parts+=("RAM: ${pct:-N/A}% (${used:-0}GiB)")
+    fi
+    if (( SHOW_DISKS )) && [[ -n "${SYS_DISKS_SPACE:-}" ]]; then
+        while IFS='|' read -r fs _ _ _ pct; do
+            [[ -z "$fs" ]] && continue
+            parts+=("$(basename "$fs"): ${pct}%")
+        done <<< "${SYS_DISKS_SPACE:-}"
+    fi
+    local IFS=" | "
+    printf "[%s] %s\n" "$(date '+%H:%M:%S')" "${parts[*]}"
 }
 
 # ---------- Execution Flow ----------
@@ -702,15 +876,33 @@ while true; do
         [[ "$timeout_val" =~ ^[0-9]+(\.[0-9]+)?$ ]] || timeout_val=1
         key=""
         if IFS= read -t "$timeout_val" -rsn1 key 2>/dev/null; then
-            if [[ "$key" == "o" || "$key" == "O" ]]; then
-                if (( SHOW_OLLAMA )); then
-                    SHOW_OLLAMA=0
-                else
-                    SHOW_OLLAMA=1
-                    SYS_OLLAMA=$(get_ollama_ps)
-                fi
-                render_screen
-            fi
+            case "$key" in
+                o|O)
+                    if (( SHOW_OLLAMA )); then
+                        SHOW_OLLAMA=0
+                    else
+                        SHOW_OLLAMA=1
+                        SYS_OLLAMA=$(get_ollama_ps)
+                    fi
+                    render_screen
+                    ;;
+                c|C)
+                    SHOW_CPU=$(( 1 - SHOW_CPU ))
+                    render_screen
+                    ;;
+                r|R)
+                    SHOW_RAM=$(( 1 - SHOW_RAM ))
+                    render_screen
+                    ;;
+                g|G)
+                    SHOW_GPU=$(( 1 - SHOW_GPU ))
+                    render_screen
+                    ;;
+                d|D)
+                    SHOW_DISKS=$(( 1 - SHOW_DISKS ))
+                    render_screen
+                    ;;
+            esac
         fi
     else
         sleep "$INTERVAL"
