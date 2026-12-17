@@ -5,6 +5,7 @@
 # Requires: lm-sensors, bc (optional: ollama)
 
 set -uo pipefail
+export LC_NUMERIC=C
 
 # ---------- Colors & Theme ----------
 C_RESET="\033[0m"
@@ -189,9 +190,9 @@ colorize() {
     local warn="${2:-70}"
     local crit="${3:-90}"
     [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || v=0
-    if (( $(echo "$v >= $crit" | bc -l) )); then
+    if (( $(echo "$v >= $crit" | bc -l 2>/dev/null || echo 0) )); then
         printf "%b" "$C_RED"
-    elif (( $(echo "$v >= $warn" | bc -l) )); then
+    elif (( $(echo "$v >= $warn" | bc -l 2>/dev/null || echo 0) )); then
         printf "%b" "$C_YELLOW"
     else
         printf "%b" "$C_GREEN"
@@ -222,7 +223,7 @@ show_alert() {
     local threshold="$3"
     [[ -z "$temp" || "$temp" == "N/A" ]] && return
     [[ "$temp" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return
-    if (( $(echo "$temp >= $threshold" | bc -l) )); then
+    if (( $(echo "$temp >= $threshold" | bc -l 2>/dev/null || echo 0) )); then
         local alert_msg="[CRITICAL ALERT] $component temperature is ${temp}°C (threshold: ${threshold}°C) at $(date '+%Y-%m-%d %H:%M:%S')"
         printf "%b%b\n" "$C_RED" "$alert_msg" >&2
         command -v logger >/dev/null 2>&1 && logger -p user.crit "$alert_msg"
@@ -259,13 +260,42 @@ get_cpu_temp() {
 }
 
 get_cpu_freq() {
+    local freq_sum=0 freq_count=0 f
+    for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq; do
+        if [[ -r "$f" ]]; then
+            local val
+            val=$(<"$f")
+            if [[ "$val" =~ ^[0-9]+$ ]]; then
+                freq_sum=$((freq_sum + val))
+                ((freq_count++))
+            fi
+        fi
+    done
+    if (( freq_count > 0 )); then
+        awk -v s="$freq_sum" -v n="$freq_count" 'BEGIN { printf "%.2f", (s / n) / 1000000 }'
+        return
+    fi
     [[ -r /proc/cpuinfo ]] && awk -F: '/cpu MHz/ {sum+=$2; n++} END { if (n>0) printf "%.2f", sum/n/1000 }' /proc/cpuinfo
 }
 
 get_ram() {
-    awk '/MemTotal:/ { total=$2 } /MemAvailable:/ { avail=$2 } END {
+    awk '
+    /MemTotal:/ { total = $2 }
+    /MemAvailable:/ { avail = $2 }
+    /MemFree:/ { free = $2 }
+    /Buffers:/ { buffers = $2 }
+    /^Cached:/ { cached = $2 }
+    END {
+        if (avail == "" || avail == 0) {
+            avail = free + buffers + cached
+        }
         used = total - avail
-        printf "%.1f %.1f %.1f %.1f\n", used/1024/1024, total/1024/1024, (used/total)*100, avail/1024/1024
+        if (total > 0) {
+            pct = (used / total) * 100
+        } else {
+            pct = 0
+        }
+        printf "%.1f %.1f %.1f %.1f\n", used/1024/1024, total/1024/1024, pct, avail/1024/1024
     }' /proc/meminfo
 }
 
