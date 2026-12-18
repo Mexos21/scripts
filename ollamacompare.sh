@@ -266,7 +266,7 @@ for MODEL in "${SELECTED[@]}"; do
         messages: $messages,
         tools: $tools,
         stream: false,
-        keep_alive: "5m",
+        keep_alive: "30m",
         options: {temperature: 0.2}
       }')
 
