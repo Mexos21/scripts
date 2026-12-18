@@ -5,6 +5,16 @@ OLLAMA_URL="http://localhost:11434/api/chat"
 SEARXNG_URL="http://localhost:8888/search"
 MAX_TOOL_CALLS=2
 
+# Colors (matching sysmonitor.sh style)
+CYAN="\033[1;36m"
+GREEN="\033[1;32m"
+YELLOW="\033[1;33m"
+GRAY="\033[0;90m"
+RESET="\033[0m"
+
+# Restore cursor if interrupted
+trap 'tput cnorm 2>/dev/null || true' EXIT
+
 # Check basic dependencies
 for cmd in ollama curl jq; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -21,49 +31,126 @@ if [ "${#MODELS[@]}" -eq 0 ]; then
   exit 1
 fi
 
-SELECTED=()
+# 2. Inline multi-select menu (sysmonitor.sh style with [X] / [ ])
+# All models start selected (1)
+CHECKED=()
+for _ in "${MODELS[@]}"; do
+  CHECKED+=(1)
+done
 
-# 2. Interactive selector (whiptail if available, otherwise simple text menu)
-if command -v whiptail >/dev/null 2>&1; then
-  OPTIONS=()
-  for m in "${MODELS[@]}"; do
-    OPTIONS+=("$m" "" "ON")
-  done
+CURSOR=0
+COUNT="${#MODELS[@]}"
 
-  SELECTION=$(whiptail --title "Model Arena (Web Tool Calling)" \
-    --checklist "Use ↑/↓ to navigate, SPACE to toggle, and ENTER to confirm:" \
-    20 70 12 \
-    "${OPTIONS[@]}" \
-    3>&1 1>&2 2>&3) || { echo "Cancelled."; exit 0; }
+select_models() {
+  tput civis 2>/dev/null || true
+  echo -e "${CYAN}=== Model Arena - Select Models ===${RESET}"
 
-  # Strip quotes from whiptail output
-  for item in $SELECTION; do
-    SELECTED+=("${item//\"/}")
-  done
-else
-  echo "Available models:"
-  for i in "${!MODELS[@]}"; do
-    printf "  [%d] %s\n" "$((i + 1))" "${MODELS[$i]}"
-  done
-  read -r -p "Enter model numbers separated by spaces (Enter = all): " NUMS
-  if [ -z "$NUMS" ]; then
-    SELECTED=("${MODELS[@]}")
-  else
-    for n in $NUMS; do
-      if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le "${#MODELS[@]}" ]; then
-        SELECTED+=("${MODELS[$((n - 1))]}")
+  local first_draw=1
+  while true; do
+    if [ "$first_draw" -eq 0 ]; then
+      # Move cursor up to redraw the list in place
+      tput cuu $((COUNT + 1))
+    fi
+    first_draw=0
+
+    for i in "${!MODELS[@]}"; do
+      local mark="[ ]"
+      [ "${CHECKED[$i]}" -eq 1 ] && mark="[X]"
+
+      if [ "$i" -eq "$CURSOR" ]; then
+        echo -e "  ${GREEN}> ${mark} ${MODELS[$i]}${RESET}\033[K"
+      else
+        echo -e "    ${mark} ${MODELS[$i]}\033[K"
       fi
     done
-  fi
-fi
+    echo -e "${GRAY}Use Up/Down arrows to move, Space to toggle, 'a' to toggle all, Enter to confirm.${RESET}\033[K"
+
+    IFS= read -rsn1 key
+    if [[ "$key" == $'\x1b' ]]; then
+      read -rsn2 -t 0.1 rest || true
+      case "$rest" in
+        "[A") (( CURSOR > 0 )) && CURSOR=$((CURSOR - 1)) || CURSOR=$((COUNT - 1)) ;;
+        "[B") (( CURSOR < COUNT - 1 )) && CURSOR=$((CURSOR + 1)) || CURSOR=0 ;;
+      esac
+    elif [[ "$key" == " " ]]; then
+      if [ "${CHECKED[$CURSOR]}" -eq 1 ]; then
+        CHECKED[$CURSOR]=0
+      else
+        CHECKED[$CURSOR]=1
+      fi
+    elif [[ "$key" == "a" || "$key" == "A" ]]; then
+      local all_on=1
+      for c in "${CHECKED[@]}"; do [ "$c" -eq 0 ] && all_on=0 && break; done
+      local new_val=1
+      [ "$all_on" -eq 1 ] && new_val=0
+      for i in "${!CHECKED[@]}"; do CHECKED[$i]=$new_val; done
+    elif [[ "$key" == "" ]]; then
+      break
+    fi
+  done
+
+  tput cnorm 2>/dev/null || true
+}
+
+# Inline Yes/No menu for saving output to a .txt file
+SAVE_TO_FILE=0
+select_save_option() {
+  local opts=("Yes - Save results to a .txt file" "No  - Display results in terminal only")
+  local cur=0
+  local n="${#opts[@]}"
+
+  tput civis 2>/dev/null || true
+  echo
+  echo -e "${CYAN}=== Save Output Option ===${RESET}"
+
+  local first_draw=1
+  while true; do
+    if [ "$first_draw" -eq 0 ]; then
+      tput cuu $((n + 1))
+    fi
+    first_draw=0
+
+    for i in "${!opts[@]}"; do
+      if [ "$i" -eq "$cur" ]; then
+        echo -e "  ${GREEN}> ${opts[$i]}${RESET}\033[K"
+      else
+        echo -e "    ${opts[$i]}\033[K"
+      fi
+    done
+    echo -e "${GRAY}Use Up/Down arrows to select, Enter to confirm.${RESET}\033[K"
+
+    IFS= read -rsn1 key
+    if [[ "$key" == $'\x1b' ]]; then
+      read -rsn2 -t 0.1 rest || true
+      case "$rest" in
+        "[A") (( cur > 0 )) && cur=$((cur - 1)) || cur=$((n - 1)) ;;
+        "[B") (( cur < n - 1 )) && cur=$((cur + 1)) || cur=0 ;;
+      esac
+    elif [[ "$key" == "" ]]; then
+      break
+    fi
+  done
+
+  tput cnorm 2>/dev/null || true
+  [ "$cur" -eq 0 ] && SAVE_TO_FILE=1 || SAVE_TO_FILE=0
+}
+
+select_models
+
+SELECTED=()
+for i in "${!MODELS[@]}"; do
+  [ "${CHECKED[$i]}" -eq 1 ] && SELECTED+=("${MODELS[$i]}")
+done
 
 if [ "${#SELECTED[@]}" -eq 0 ]; then
   echo "No models selected. Exiting."
   exit 0
 fi
 
+select_save_option
+
 echo
-echo "Selected models (${#SELECTED[@]}): ${SELECTED[*]}"
+echo -e "${CYAN}Selected models (${#SELECTED[@]}):${RESET} ${SELECTED[*]}"
 read -r -p "Enter your prompt: " PROMPT
 
 if [ -z "$PROMPT" ]; then
@@ -107,13 +194,44 @@ search_searxng() {
   '
 }
 
-OUTPUT_FILE="modelarena_$(date +%Y%m%d_%H%M%S).md"
-{
-  echo "# Model Arena (Web Tool Calling)"
-  echo
-  echo "**Prompt:** $PROMPT"
-  echo
-} > "$OUTPUT_FILE"
+# Run curl in background while showing an animated "thinking..." spinner
+call_ollama_with_spinner() {
+  local model="$1"
+  local payload="$2"
+  local out_file="$3"
+  local err_file="$4"
+
+  curl -sS --max-time 300 "$OLLAMA_URL" \
+    -H "Content-Type: application/json" \
+    -d "$payload" >"$out_file" 2>"$err_file" &
+  local pid=$!
+
+  local frames=('|' '/' '-' '\')
+  local i=0
+  tput civis 2>/dev/null || true
+  while kill -0 "$pid" 2>/dev/null; do
+    printf "\r  ${YELLOW}[%s] %s is thinking...${RESET}\033[K" "${frames[$i]}" "$model" >&2
+    i=$(( (i + 1) % 4 ))
+    sleep 0.15
+  done
+  wait "$pid"
+  local rc=$?
+  printf "\r\033[K" >&2
+  tput cnorm 2>/dev/null || true
+  return "$rc"
+}
+
+OUTPUT_FILE=""
+if [ "$SAVE_TO_FILE" -eq 1 ]; then
+  OUTPUT_FILE="modelarena_$(date +%Y%m%d_%H%M%S).txt"
+  {
+    echo "=========================================="
+    echo "Model Arena (Web Tool Calling)"
+    echo "Prompt: $PROMPT"
+    echo "=========================================="
+    echo
+  } > "$OUTPUT_FILE"
+fi
 
 # 3. Run sequentially and unload each model when finished
 TOTAL="${#SELECTED[@]}"
@@ -121,9 +239,9 @@ IDX=1
 
 for MODEL in "${SELECTED[@]}"; do
   echo
-  echo "=========================================="
-  echo "[$IDX/$TOTAL] Running: $MODEL"
-  echo "=========================================="
+  echo -e "${CYAN}==========================================${RESET}"
+  echo -e "${CYAN}[$IDX/$TOTAL] Running: $MODEL${RESET}"
+  echo -e "${CYAN}==========================================${RESET}"
 
   START_TIME=$(date +%s)
   MESSAGES=$(jq -n --arg p "$PROMPT" '[
@@ -133,6 +251,10 @@ for MODEL in "${SELECTED[@]}"; do
 
   SEARCH_COUNT=0
   RESPONSE_TEXT=""
+  THINKING_LOG=""
+
+  TMP_RESP=$(mktemp)
+  TMP_ERR=$(mktemp)
 
   while true; do
     PAYLOAD=$(jq -n \
@@ -148,11 +270,18 @@ for MODEL in "${SELECTED[@]}"; do
         options: {temperature: 0.2}
       }')
 
-    if ! RESP=$(curl -sS --max-time 300 "$OLLAMA_URL" \
-      -H "Content-Type: application/json" \
-      -d "$PAYLOAD"); then
+    if ! call_ollama_with_spinner "$MODEL" "$PAYLOAD" "$TMP_RESP" "$TMP_ERR"; then
       RESPONSE_TEXT="ERROR: Request failed or timed out."
       break
+    fi
+
+    RESP=$(cat "$TMP_RESP")
+
+    # Capture native thinking field if returned by Ollama
+    THINK_PART=$(echo "$RESP" | jq -r '.message.thinking // empty')
+    if [ -n "$THINK_PART" ]; then
+      echo -e "  ${GRAY}[Thinking] $THINK_PART${RESET}"
+      THINKING_LOG+="[Thinking] $THINK_PART"$'\n'
     fi
 
     # Check if the model requested a tool call
@@ -163,7 +292,7 @@ for MODEL in "${SELECTED[@]}"; do
       QUERY=$(echo "$RESP" | jq -r '.message.tool_calls[0].function.arguments.query // empty')
 
       if [ -n "$QUERY" ]; then
-        echo "  -> [$MODEL] web search (#$SEARCH_COUNT): \"$QUERY\""
+        echo -e "  ${GREEN}-> [$MODEL] web search (#$SEARCH_COUNT): \"$QUERY\"${RESET}"
         SEARCH_RESULTS=$(search_searxng "$QUERY")
         [ -z "$SEARCH_RESULTS" ] && SEARCH_RESULTS="No results found."
 
@@ -180,25 +309,33 @@ for MODEL in "${SELECTED[@]}"; do
     break
   done
 
+  rm -f "$TMP_RESP" "$TMP_ERR"
+
   # Unload model from VRAM after finishing all rounds
   curl -sS "$OLLAMA_URL" -H "Content-Type: application/json" \
     -d "$(jq -n --arg m "$MODEL" '{model: $m, keep_alive: 0}')" >/dev/null || true
 
   DURATION=$(( $(date +%s) - START_TIME ))
-  echo "--- $MODEL [${DURATION}s | searches: $SEARCH_COUNT] ---"
+  echo -e "${CYAN}--- $MODEL [${DURATION}s | searches: $SEARCH_COUNT] ---${RESET}"
   echo "$RESPONSE_TEXT"
 
-  {
-    echo "## $MODEL (${DURATION}s | searches: $SEARCH_COUNT)"
-    echo
-    echo "$RESPONSE_TEXT"
-    echo
-    echo "---"
-    echo
-  } >> "$OUTPUT_FILE"
+  if [ "$SAVE_TO_FILE" -eq 1 ]; then
+    {
+      echo "[$IDX/$TOTAL] $MODEL (${DURATION}s | searches: $SEARCH_COUNT)"
+      echo "------------------------------------------"
+      [ -n "$THINKING_LOG" ] && echo "$THINKING_LOG"
+      echo "$RESPONSE_TEXT"
+      echo
+      echo
+    } >> "$OUTPUT_FILE"
+  fi
 
   IDX=$((IDX + 1))
 done
 
 echo
-echo "Done. Results saved to: $OUTPUT_FILE"
+if [ "$SAVE_TO_FILE" -eq 1 ]; then
+  echo -e "${GREEN}Done. Results saved to: $OUTPUT_FILE${RESET}"
+else
+  echo -e "${GREEN}Done.${RESET}"
+fi
