@@ -17,8 +17,92 @@ YELLOW="\033[1;33m"
 GRAY="\033[0;90m"
 RESET="\033[0m"
 
-# Restore cursor if interrupted
-trap 'tput cnorm 2>/dev/null || true' EXIT
+# Runtime state for cleanup
+TMP_RESP=""
+TMP_ERR=""
+ACTIVE_MODEL=""
+CLEANED_UP=0
+CLI_OUTPUT_FILE=""
+CLI_SAVE_MODE=""
+
+cleanup() {
+  if [ "$CLEANED_UP" -eq 1 ]; then
+    return
+  fi
+  CLEANED_UP=1
+
+  [ -n "${TMP_RESP:-}" ] && rm -f "$TMP_RESP"
+  [ -n "${TMP_ERR:-}" ] && rm -f "$TMP_ERR"
+  tput cnorm 2>/dev/null || true
+
+  if [ -n "${ACTIVE_MODEL:-}" ]; then
+    echo -e "\n  ${YELLOW}Limpiando modelo activo en VRAM: $ACTIVE_MODEL...${RESET}" >&2
+    ollama stop "$ACTIVE_MODEL" >/dev/null 2>&1 || true
+    curl -sS --max-time 5 "$OLLAMA_GEN_URL" -H "Content-Type: application/json" \
+      -d "$(jq -n --arg m "$ACTIVE_MODEL" '{model: $m, keep_alive: 0}')" >/dev/null 2>&1 || true
+  fi
+}
+
+handle_signal() {
+  local sig="$1"
+  cleanup
+  case "$sig" in
+    INT)  exit 130 ;;
+    TERM) exit 143 ;;
+    *)    exit 1 ;;
+  esac
+}
+
+trap 'cleanup' EXIT
+trap 'handle_signal INT' INT
+trap 'handle_signal TERM' TERM
+
+usage() {
+  cat <<'EOF'
+Uso: ollamacompare.sh [opciones]
+
+Opciones:
+  --cooldown SECS   Pausa entre modelos en segundos (por defecto: COOLDOWN_SECS o 20)
+  --output FILE     Guarda los resultados en FILE (activa guardado automático)
+  --no-save         Omite el menú de guardado y muestra solo en terminal
+  -h, --help        Muestra esta ayuda
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --cooldown)
+      shift
+      if [ "$#" -eq 0 ] || ! [[ "$1" =~ ^[0-9]+$ ]]; then
+        echo "Error: --cooldown requiere un entero >= 0." >&2
+        exit 1
+      fi
+      COOLDOWN_SECS="$1"
+      ;;
+    --output)
+      shift
+      if [ "$#" -eq 0 ] || [ -z "$1" ]; then
+        echo "Error: --output requiere una ruta de archivo." >&2
+        exit 1
+      fi
+      CLI_OUTPUT_FILE="$1"
+      CLI_SAVE_MODE="yes"
+      ;;
+    --no-save)
+      CLI_SAVE_MODE="no"
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Opción desconocida: $1" >&2
+      usage
+      exit 1
+      ;;
+  esac
+  shift
+done
 
 # Check basic dependencies
 for cmd in ollama curl jq; do
@@ -46,6 +130,14 @@ done
 CURSOR=0
 COUNT="${#MODELS[@]}"
 
+count_checked() {
+  local n=0
+  for c in "${CHECKED[@]}"; do
+    [ "$c" -eq 1 ] && n=$((n + 1))
+  done
+  echo "$n"
+}
+
 select_models() {
   tput civis 2>/dev/null || true
   echo -e "${CYAN}=== Model Arena - Select Models ===${RESET}"
@@ -54,7 +146,7 @@ select_models() {
   while true; do
     if [ "$first_draw" -eq 0 ]; then
       # Move cursor up to redraw the list in place
-      tput cuu $((COUNT + 1))
+      tput cuu $((COUNT + 2))
     fi
     first_draw=0
 
@@ -68,6 +160,9 @@ select_models() {
         echo -e "    ${mark} ${MODELS[$i]}\033[K"
       fi
     done
+    local selected_count
+    selected_count=$(count_checked)
+    echo -e "${GRAY}Selected: ${selected_count}/${COUNT}\033[K"
     echo -e "${GRAY}Use Up/Down arrows to move, Space to toggle, 'a' to toggle all, Enter to confirm.${RESET}\033[K"
 
     IFS= read -rsn1 key
@@ -152,7 +247,13 @@ if [ "${#SELECTED[@]}" -eq 0 ]; then
   exit 0
 fi
 
-select_save_option
+if [ "$CLI_SAVE_MODE" = "yes" ]; then
+  SAVE_TO_FILE=1
+elif [ "$CLI_SAVE_MODE" = "no" ]; then
+  SAVE_TO_FILE=0
+else
+  select_save_option
+fi
 
 echo
 echo -e "${CYAN}Selected models (${#SELECTED[@]}):${RESET} ${SELECTED[*]}"
@@ -187,16 +288,34 @@ TOOLS_JSON='[
 # Query SearXNG and return top 4 clean results
 search_searxng() {
   local query="$1"
-  local resp
-  resp=$(curl -sS --max-time 15 -G "$SEARXNG_URL" \
+  local resp http_code body
+  resp=$(curl -sS --max-time 15 -w "\n%{http_code}" -G "$SEARXNG_URL" \
     --data-urlencode "q=$query" \
-    --data-urlencode "format=json" 2>/dev/null) || { echo "Error querying SearXNG."; return; }
+    --data-urlencode "format=json" 2>/dev/null) || {
+    echo "Error querying SearXNG (network/timeout)."
+    return
+  }
 
-  echo "$resp" | jq -r '
+  http_code="${resp##*$'\n'}"
+  body="${resp%$'\n'*}"
+
+  if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+    echo "Error querying SearXNG (HTTP $http_code)."
+    return
+  fi
+
+  if ! echo "$body" | jq -e '.results | type == "array"' >/dev/null 2>&1; then
+    echo "Error querying SearXNG (invalid JSON response)."
+    return
+  fi
+
+  local formatted
+  formatted=$(echo "$body" | jq -r '
     (.results // [])[:4]
     | map("- " + (.title // "Untitled") + ": " + (.content // "") + " (" + (.url // "") + ")")
     | join("\n")
-  '
+  ')
+  [ -z "$formatted" ] && echo "No results found." || echo "$formatted"
 }
 
 # Run curl in background while showing an animated "thinking..." spinner
@@ -206,7 +325,7 @@ call_ollama_with_spinner() {
   local out_file="$3"
   local err_file="$4"
 
-  curl -sS --max-time 300 "$OLLAMA_URL" \
+  curl -sS --max-time 300 -w "\n%{http_code}" "$OLLAMA_URL" \
     -H "Content-Type: application/json" \
     -d "$payload" >"$out_file" 2>"$err_file" &
   local pid=$!
@@ -246,12 +365,21 @@ wait_for_unload() {
   done
 }
 
+extract_search_query() {
+  local resp_json="$1"
+  echo "$resp_json" | jq -r '
+    .message.tool_calls[0].function.arguments.query // empty
+  ' 2>/dev/null || true
+}
+
 OUTPUT_FILE=""
 if [ "$SAVE_TO_FILE" -eq 1 ]; then
-  OUTPUT_FILE="modelarena_$(date +%Y%m%d_%H%M%S).txt"
+  OUTPUT_FILE="${CLI_OUTPUT_FILE:-modelarena_$(date +%Y%m%d_%H%M%S).txt}"
   {
     echo "=========================================="
     echo "Model Arena (Web Tool Calling)"
+    echo "Date: $(date '+%Y-%m-%d %H:%M:%S %Z')"
+    echo "Cooldown: ${COOLDOWN_SECS}s"
     echo "Prompt: $PROMPT"
     echo "=========================================="
     echo
@@ -263,6 +391,7 @@ TOTAL="${#SELECTED[@]}"
 IDX=1
 
 for MODEL in "${SELECTED[@]}"; do
+  ACTIVE_MODEL="$MODEL"
   echo
   echo -e "${CYAN}==========================================${RESET}"
   echo -e "${CYAN}[$IDX/$TOTAL] Running: $MODEL${RESET}"
@@ -275,8 +404,12 @@ for MODEL in "${SELECTED[@]}"; do
   ]')
 
   SEARCH_COUNT=0
+  LAST_QUERY=""
   RESPONSE_TEXT=""
   THINKING_LOG=""
+  PROMPT_TOKENS=0
+  EVAL_TOKENS=0
+  EVAL_TPS="n/a"
 
   TMP_RESP=$(mktemp)
   TMP_ERR=$(mktemp)
@@ -296,11 +429,35 @@ for MODEL in "${SELECTED[@]}"; do
       }')
 
     if ! call_ollama_with_spinner "$MODEL" "$PAYLOAD" "$TMP_RESP" "$TMP_ERR"; then
-      RESPONSE_TEXT="ERROR: Request failed or timed out."
+      ERR_MSG=$(cat "$TMP_ERR" 2>/dev/null || true)
+      RESPONSE_TEXT="ERROR: Request failed or timed out.${ERR_MSG:+ ($ERR_MSG)}"
       break
     fi
 
-    RESP=$(cat "$TMP_RESP")
+    RAW_RESP=$(cat "$TMP_RESP")
+    HTTP_CODE="${RAW_RESP##*$'\n'}"
+    RESP="${RAW_RESP%$'\n'*}"
+
+    if ! [[ "$HTTP_CODE" =~ ^[0-9]+$ ]] || [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+      ERR_JSON=$(echo "$RESP" | jq -r '.error // empty' 2>/dev/null || true)
+      RESPONSE_TEXT="ERROR: Ollama HTTP ${HTTP_CODE:-unknown}${ERR_JSON:+ - $ERR_JSON}"
+      break
+    fi
+
+    if ! echo "$RESP" | jq -e 'type == "object"' >/dev/null 2>&1; then
+      RESPONSE_TEXT="ERROR: Invalid JSON response from Ollama."
+      break
+    fi
+
+    # Accumulate token metrics if present
+    P_TOK=$(echo "$RESP" | jq -r '.prompt_eval_count // 0')
+    E_TOK=$(echo "$RESP" | jq -r '.eval_count // 0')
+    E_DUR=$(echo "$RESP" | jq -r '.eval_duration // 0')
+    PROMPT_TOKENS=$((PROMPT_TOKENS + P_TOK))
+    EVAL_TOKENS=$((EVAL_TOKENS + E_TOK))
+    if [ "$E_TOK" -gt 0 ] && [ "$E_DUR" -gt 0 ]; then
+      EVAL_TPS=$(awk -v t="$E_TOK" -v ns="$E_DUR" 'BEGIN { printf "%.1f", (t / (ns / 1e9)) }')
+    fi
 
     # Capture native thinking field if returned by Ollama
     THINK_PART=$(echo "$RESP" | jq -r '.message.thinking // empty')
@@ -312,14 +469,28 @@ for MODEL in "${SELECTED[@]}"; do
     # Check if the model requested a tool call
     TOOL_COUNT=$(echo "$RESP" | jq '(.message.tool_calls // []) | length')
     if [ "$TOOL_COUNT" -gt 0 ] && [ "$SEARCH_COUNT" -lt "$MAX_TOOL_CALLS" ]; then
-      SEARCH_COUNT=$((SEARCH_COUNT + 1))
       MSG_OBJ=$(echo "$RESP" | jq '.message')
-      QUERY=$(echo "$RESP" | jq -r '.message.tool_calls[0].function.arguments.query // empty')
+      QUERY=$(extract_search_query "$RESP")
+      if [ -z "$QUERY" ]; then
+        RAW_ARGS=$(echo "$RESP" | jq -r '.message.tool_calls[0].function.arguments // empty')
+        QUERY=$(echo "$RAW_ARGS" | jq -r 'if type == "string" then (fromjson? // {}) | .query // empty else .query // empty end' 2>/dev/null || true)
+      fi
 
       if [ -n "$QUERY" ]; then
+        if [ "$QUERY" = "$LAST_QUERY" ]; then
+          echo -e "  ${YELLOW}-> [$MODEL] skipping duplicate web search: \"$QUERY\"${RESET}"
+          MESSAGES=$(jq -n \
+            --argjson msgs "$MESSAGES" \
+            --argjson assistant_msg "$MSG_OBJ" \
+            --arg res "Duplicate query already executed in the previous step; answer with the information already retrieved." \
+            '$msgs + [$assistant_msg, {role: "tool", content: $res}]')
+          continue
+        fi
+
+        LAST_QUERY="$QUERY"
+        SEARCH_COUNT=$((SEARCH_COUNT + 1))
         echo -e "  ${GREEN}-> [$MODEL] web search (#$SEARCH_COUNT): \"$QUERY\"${RESET}"
         SEARCH_RESULTS=$(search_searxng "$QUERY")
-        [ -z "$SEARCH_RESULTS" ] && SEARCH_RESULTS="No results found."
 
         MESSAGES=$(jq -n \
           --argjson msgs "$MESSAGES" \
@@ -335,14 +506,19 @@ for MODEL in "${SELECTED[@]}"; do
   done
 
   rm -f "$TMP_RESP" "$TMP_ERR"
+  TMP_RESP=""
+  TMP_ERR=""
 
-  # 1. Descargar el modelo de verdad (CLI + /api/generate con keep_alive: 0)
-  ollama stop "$MODEL" >/dev/null 2>&1 || true
-  curl -sS --max-time 10 "$OLLAMA_GEN_URL" -H "Content-Type: application/json" \
-    -d "$(jq -n --arg m "$MODEL" '{model: $m, keep_alive: 0}')" >/dev/null 2>&1 || true
+  # 1. Descargar el modelo de verdad solo si está cargado
+  if is_model_loaded "$MODEL"; then
+    ollama stop "$MODEL" >/dev/null 2>&1 || true
+    curl -sS --max-time 10 "$OLLAMA_GEN_URL" -H "Content-Type: application/json" \
+      -d "$(jq -n --arg m "$MODEL" '{model: $m, keep_alive: 0}')" >/dev/null 2>&1 || true
 
-  # 2. Esperar a que desaparezca de /api/ps
-  wait_for_unload "$MODEL" 60
+    # 2. Esperar a que desaparezca de /api/ps
+    wait_for_unload "$MODEL" 60
+  fi
+  ACTIVE_MODEL=""
 
   # 3. Pausa de enfriamiento si quedan más modelos
   if [ "$IDX" -lt "$TOTAL" ]; then
@@ -351,12 +527,13 @@ for MODEL in "${SELECTED[@]}"; do
   fi
 
   DURATION=$(( $(date +%s) - START_TIME ))
-  echo -e "${CYAN}--- $MODEL [${DURATION}s | searches: $SEARCH_COUNT] ---${RESET}"
+  METRICS="${DURATION}s | searches: $SEARCH_COUNT | prompt_tok: $PROMPT_TOKENS | eval_tok: $EVAL_TOKENS | tok/s: $EVAL_TPS"
+  echo -e "${CYAN}--- $MODEL [$METRICS] ---${RESET}"
   echo "$RESPONSE_TEXT"
 
   if [ "$SAVE_TO_FILE" -eq 1 ]; then
     {
-      echo "[$IDX/$TOTAL] $MODEL (${DURATION}s | searches: $SEARCH_COUNT)"
+      echo "[$IDX/$TOTAL] $MODEL ($METRICS)"
       echo "------------------------------------------"
       [ -n "$THINKING_LOG" ] && echo "$THINKING_LOG"
       echo "$RESPONSE_TEXT"
