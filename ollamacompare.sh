@@ -492,7 +492,7 @@ for MODEL in "${SELECTED[@]}"; do
     THINK_PART=$(echo "$RESP" | jq -r '.message.thinking // empty' 2>/dev/null || true)
     if [ -n "$THINK_PART" ]; then
       THINKING_LOG+="[Thinking] $THINK_PART"$'\n'
-      local preview="${THINK_PART:0:1500}"
+      preview="${THINK_PART:0:1500}"
       [ "${#THINK_PART}" -gt 1500 ] && preview+=" ... (truncated)"
       echo -e "  ${GRAY}[Thinking] ${preview}${RESET}"
     fi
