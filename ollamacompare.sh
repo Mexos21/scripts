@@ -3,7 +3,7 @@ set -euo pipefail
 
 OLLAMA_URL="http://localhost:11434/api/chat"
 SEARXNG_URL="http://localhost:8888/search"
-MAX_TOOL_CALLS=2
+MAX_TOOL_CALLS=10
 
 # Colors (matching sysmonitor.sh style)
 CYAN="\033[1;36m"
