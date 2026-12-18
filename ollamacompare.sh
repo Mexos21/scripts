@@ -398,11 +398,11 @@ for MODEL in "${SELECTED[@]}"; do
   echo -e "${CYAN}==========================================${RESET}"
 
   START_TIME=$(date +%s)
-  MESSAGES=$(jq -n --arg p "$PROMPT" '[
-    {
-      role: "system",
-      content: "You have access to the web_search tool. Use it when the question requires current facts, dates, prices, news, or details you are not sure about. Do not invent facts. Use at most the allowed searches and then answer with what you have, explicitly noting anything you could not confirm."
-    },
+  TODAY=$(date '+%Y-%m-%d')
+  SYS_PROMPT="You are a precise, skeptical assistant with access to the web_search tool. Today's date is ${TODAY}. Do not rely on your memory for dates, schedules, prices, versions, news, or facts you are not sure about. Use web_search when needed, up to the allowed search limit, then answer with what you have. When using web_search: write short, neutral queries without adding years, platforms, or assumptions not in the user's question; if a search result contradicts your prior knowledge, trust the source. Never invent facts or fill gaps, cite source URLs, and explicitly note anything you could not confirm. Always answer in the same language as the user's question."
+
+  MESSAGES=$(jq -n --arg sys "$SYS_PROMPT" --arg p "$PROMPT" '[
+    {role: "system", content: $sys},
     {role: "user", content: $p}
   ]')
 
