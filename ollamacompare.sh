@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-OLLAMA_URL="http://localhost:11434/api/chat"
+OLLAMA_BASE="http://localhost:11434"
+OLLAMA_URL="${OLLAMA_BASE}/api/chat"
+OLLAMA_PS_URL="${OLLAMA_BASE}/api/ps"
+OLLAMA_GEN_URL="${OLLAMA_BASE}/api/generate"
+COOLDOWN_SECS="${COOLDOWN_SECS:-20}"   # pausa entre modelos
+
 SEARXNG_URL="http://localhost:8888/search"
 MAX_TOOL_CALLS=10
 
@@ -221,6 +226,26 @@ call_ollama_with_spinner() {
   return "$rc"
 }
 
+is_model_loaded() {
+  local m="$1"
+  curl -sS --max-time 5 "$OLLAMA_PS_URL" 2>/dev/null \
+    | jq -e --arg m "$m" '.models[]? | select(.name == $m or .model == $m)' >/dev/null 2>&1
+}
+
+wait_for_unload() {
+  local m="$1"
+  local max_wait="${2:-60}"
+  local waited=0
+  while is_model_loaded "$m"; do
+    if (( waited >= max_wait )); then
+      echo -e "  ${YELLOW}Warning: $m sigue cargado tras ${max_wait}s; sigo...${RESET}" >&2
+      break
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+}
+
 OUTPUT_FILE=""
 if [ "$SAVE_TO_FILE" -eq 1 ]; then
   OUTPUT_FILE="modelarena_$(date +%Y%m%d_%H%M%S).txt"
@@ -266,7 +291,7 @@ for MODEL in "${SELECTED[@]}"; do
         messages: $messages,
         tools: $tools,
         stream: false,
-        keep_alive: "30m",
+        keep_alive: "5m",
         options: {temperature: 0.2}
       }')
 
@@ -311,9 +336,19 @@ for MODEL in "${SELECTED[@]}"; do
 
   rm -f "$TMP_RESP" "$TMP_ERR"
 
-  # Unload model from VRAM after finishing all rounds
-  curl -sS "$OLLAMA_URL" -H "Content-Type: application/json" \
-    -d "$(jq -n --arg m "$MODEL" '{model: $m, keep_alive: 0}')" >/dev/null || true
+  # 1. Descargar el modelo de verdad (CLI + /api/generate con keep_alive: 0)
+  ollama stop "$MODEL" >/dev/null 2>&1 || true
+  curl -sS --max-time 10 "$OLLAMA_GEN_URL" -H "Content-Type: application/json" \
+    -d "$(jq -n --arg m "$MODEL" '{model: $m, keep_alive: 0}')" >/dev/null 2>&1 || true
+
+  # 2. Esperar a que desaparezca de /api/ps
+  wait_for_unload "$MODEL" 60
+
+  # 3. Pausa de enfriamiento si quedan más modelos
+  if [ "$IDX" -lt "$TOTAL" ]; then
+    echo -e "  ${GRAY}Enfriando ${COOLDOWN_SECS}s antes del siguiente modelo...${RESET}"
+    sleep "$COOLDOWN_SECS"
+  fi
 
   DURATION=$(( $(date +%s) - START_TIME ))
   echo -e "${CYAN}--- $MODEL [${DURATION}s | searches: $SEARCH_COUNT] ---${RESET}"
