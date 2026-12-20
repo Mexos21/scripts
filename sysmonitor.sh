@@ -387,21 +387,14 @@ get_disk_space() {
         [[ "$fs" == /dev/* ]] || continue
         [[ "$mount" == */efi* || "$mount" == *efi* || "$fs" == *efivarfs* ]] && continue
         
-        local dev_label=$(lsblk -no name "$fs" 2>/dev/null | head -n1)
-        [[ -z "$dev_label" ]] && dev_label=$(basename "$fs")
-        
-        if [[ "$fs" == */mapper/* || "$dev_label" =~ ^(dm-|ubuntu|vg) ]]; then
-            local cur="$fs"
-            for ((i=0; i<3; i++)); do
-                local pk=$(lsblk -no pkname "$cur" 2>/dev/null | head -n1)
-                [[ -z "$pk" ]] && break
-                cur="/dev/$pk"
-                if [[ "$pk" =~ ^sd[a-z]$|^nvme[0-9]+n[0-9]+$ ]]; then
-                    dev_label="$pk"
-                    break
-                fi
-                dev_label="$pk"
-            done
+        local dev_label=""
+        if [[ "$mount" == "/" || "$fs" == */mapper/* || "$fs" =~ ^/dev/dm- ]]; then
+            dev_label=$(lsblk -no name,type -s "$fs" 2>/dev/null | awk '$2=="disk" {gsub(/[^a-zA-Z0-9]/,"",$1); print $1; exit}')
+        fi
+        if [[ -z "$dev_label" ]]; then
+            dev_label=$(lsblk -no name "$fs" 2>/dev/null | head -n1)
+            [[ -z "$dev_label" ]] && dev_label=$(basename "$fs")
+            [[ "$dev_label" == mapper* || "$dev_label" =~ ^(dm-|ubuntu|vg) ]] && dev_label="${dev_label//--/-}"
         fi
 
         local base_dev="$dev_label"
