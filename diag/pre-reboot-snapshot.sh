@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-if [[ ${EUID:-$(id -u)} -eq 0 && -n "${SUDO_USER:-}" ]]; then
-    USER_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
-else
-    USER_HOME="$HOME"
+if [ -z "${DIAG_OUT_DIR:-}" ]; then
+    CUR_DIR="$(pwd)"
+    if [[ "$CUR_DIR" == "/" || "$CUR_DIR" == "/root" || "$CUR_DIR" == "/home" ]]; then
+        DIAG_OUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/results"
+    else
+        DIAG_OUT_DIR="$CUR_DIR/results"
+    fi
 fi
-DIAG_OUT_DIR="${DIAG_OUT_DIR:-$USER_HOME/diags}"
 mkdir -p "$DIAG_OUT_DIR"
 TS_FULL="$(date +"%Y-%m-%d_%H%M%S")"
 LOG_FILE="$DIAG_OUT_DIR/pre_reboot_${TS_FULL}.log"
@@ -28,6 +30,7 @@ echo "=================================================="
 echo "    PRE-REBOOT SYSTEM SNAPSHOT                    "
 echo "=================================================="
 echo "Timestamp: $(date)"
+echo "Output Directory: $DIAG_OUT_DIR"
 echo "Output Log: $LOG_FILE"
 case "$PRIV_MODE" in
     root)
@@ -116,3 +119,7 @@ echo "=================================================="
 echo "Pre-reboot snapshot saved to: $LOG_FILE"
 echo "System is ready for reboot."
 echo "=================================================="
+
+if [[ ${EUID:-$(id -u)} -eq 0 && -n "${SUDO_USER:-}" ]]; then
+    chown -R "$SUDO_USER":"$SUDO_USER" "$DIAG_OUT_DIR" 2>/dev/null || true
+fi

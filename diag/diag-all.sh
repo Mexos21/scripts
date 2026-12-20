@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-if [[ ${EUID:-$(id -u)} -eq 0 && -n "${SUDO_USER:-}" ]]; then
-    USER_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
-else
-    USER_HOME="$HOME"
+if [ -z "${DIAG_OUT_DIR:-}" ]; then
+    CUR_DIR="$(pwd)"
+    if [[ "$CUR_DIR" == "/" || "$CUR_DIR" == "/root" || "$CUR_DIR" == "/home" ]]; then
+        DIAG_OUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/results"
+    else
+        DIAG_OUT_DIR="$CUR_DIR/results"
+    fi
 fi
-export DIAG_OUT_DIR="${DIAG_OUT_DIR:-$USER_HOME/diags}"
 mkdir -p "$DIAG_OUT_DIR"
-export TS="$(date +"%Y-%m-%d_%H%M")"
+export DIAG_OUT_DIR
+
+export TS="${TS:-$(date +"%Y-%m-%d_%H%M")}"
 MASTER_LOG="$DIAG_OUT_DIR/${TS}_all_diag.log"
 
 exec > >(tee -a "$MASTER_LOG") 2>&1
@@ -28,8 +32,8 @@ echo "=================================================="
 echo "    MEXOS-SERVER MASTER DIAGNOSTIC SUITE          "
 echo "=================================================="
 echo "Timestamp: $(date)"
-echo "Master Log: $MASTER_LOG"
 echo "Output Directory: $DIAG_OUT_DIR"
+echo "Master Log: $MASTER_LOG"
 case "$PRIV_MODE" in
     root)
         echo "Running as root; full diagnostics available."
@@ -70,3 +74,7 @@ echo "DIAGNOSTIC SUITE COMPLETE"
 echo "Master report saved to: $MASTER_LOG"
 echo "Individual logs stored in: $DIAG_OUT_DIR"
 echo "=================================================="
+
+if [[ ${EUID:-$(id -u)} -eq 0 && -n "${SUDO_USER:-}" ]]; then
+    chown -R "$SUDO_USER":"$SUDO_USER" "$DIAG_OUT_DIR" 2>/dev/null || true
+fi

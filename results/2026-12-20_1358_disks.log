@@ -1,0 +1,38 @@
+=== Storage & Disk Diagnostic ===
+Timestamp: Sun Dec 20 01:58:23 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_disks.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Disk Enumeration (lsblk - physical/block devices) ---
+nvme1n1 disk INTEL SSDPEKNW010T8 BTNH949613BM1P0B    0 953.9G
+nvme0n1 disk CT1000P2SSD8        2107E4F81E74        0 931.5G
+
+--- 2. SMART Status & Key Attributes ---
+SMART SKIPPED (needs root/sudo): smartctl requires root or passwordless sudo privileges.
+
+--- 3. Filesystem Disk Space (df -h) ---
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs           1.5G  2.5M  1.5G   1% /run
+efivarfs        148K   90K   54K  63% /sys/firmware/efi/efivars
+/dev/nvme0n1p5  675G  470G  171G  74% /
+tmpfs           7.5G   37M  7.4G   1% /dev/shm
+tmpfs           5.0M     0  5.0M   0% /run/lock
+/dev/nvme0n1p4 1022M  232M  791M  23% /boot/efi
+tmpfs           1.5G  264K  1.5G   1% /run/user/1000
+
+--- 4. Active Mount Points ---
+/dev/nvme0n1p5 on / type ext4 (rw,noatime,errors=remount-ro)
+
+--- 5. LVM Status (pvs, vgs, lvs) ---
+Physical Volumes:
+pvs failed or no LVM PVs.
+Volume Groups:
+vgs failed or no LVM VGs.
+Logical Volumes:
+lvs failed or no LVM LVs.
+
+--- 6. Recent ATA / Storage Errors in dmesg / journalctl ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+Disks diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_disks.log

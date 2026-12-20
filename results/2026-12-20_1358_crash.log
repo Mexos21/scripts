@@ -1,0 +1,94 @@
+=== Crash & System Health Check ===
+Timestamp: Sun Dec 20 01:58:18 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_crash.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 0. Recent Boots & Reboots ---
+-37 c883a964f92f4ceeae53480b44e08cac Wed 2026-10-14 17:44:29 CEST—Thu 2026-10-22 00:18:15 CEST
+-36 bc343bec015a4cc4862b0a6fbe7862c8 Tue 2026-10-27 16:51:28 CET—Wed 2026-10-28 18:04:03 CET
+-35 716002453dba4c218fd1eae514554b29 Thu 2026-10-29 18:08:53 CET—Thu 2026-10-29 17:09:15 CET
+-34 f6851c1a2c55469abbedb731d279417c Sat 2026-10-31 19:26:10 CET—Sun 2026-11-01 02:38:28 CET
+-33 ebf6c8cec73c4302b4721deecb8f58d0 Thu 2026-11-05 17:33:07 CET—Thu 2026-11-05 18:36:55 CET
+-32 3e5be692d83846b8a4fe12a9bfd293e1 Thu 2026-11-05 18:37:53 CET—Sat 2026-11-07 07:07:49 CET
+-31 94c0753caef647c7885a596dca1490a6 Mon 2026-11-09 16:46:22 CET—Mon 2026-11-09 20:04:16 CET
+-30 cfa5519810424c37baac7f0672904f3f Mon 2026-11-09 21:38:15 CET—Tue 2026-11-10 17:22:01 CET
+-29 cb3ddd93cf3b441a82eba50d7297bc01 Tue 2026-11-10 17:22:42 CET—Tue 2026-11-10 17:23:21 CET
+-28 444e1ac965664ddea4ba1e4fbb26a462 Tue 2026-11-10 17:25:10 CET—Tue 2026-11-10 17:30:24 CET
+-27 ad437832cd6d40aabd1de7d1bf166f8e Tue 2026-11-10 21:01:45 CET—Mon 2026-11-16 20:52:24 CET
+-26 1ae8b342db774494a2504a9e9bf238b3 Tue 2026-11-17 18:15:53 CET—Wed 2026-11-18 18:20:28 CET
+-25 600f6a328bad42b7b57da84a6ad7d597 Wed 2026-11-18 18:20:49 CET—Wed 2026-11-18 21:39:32 CET
+-24 aa126b00e586488887151112d1433ce4 Fri 2026-11-20 15:03:52 CET—Fri 2026-11-20 16:45:59 CET
+-23 fdfb75175cd8483abff3561a8dd239ea Fri 2026-11-20 16:47:15 CET—Mon 2026-11-23 17:26:26 CET
+-22 3413c324773040229551583d3485317d Mon 2026-11-23 17:26:56 CET—Mon 2026-11-23 17:48:51 CET
+-21 0b8aaa3c11dd4b5bbe7a3149108da47d Tue 2026-11-24 17:27:52 CET—Thu 2026-11-26 17:41:05 CET
+-20 db906ff98a254303b78a37b9890fb063 Thu 2026-11-26 17:41:27 CET—Thu 2026-11-26 20:09:10 CET
+-19 461a780aae084657bec5114afbdb5a71 Sun 2026-11-29 19:21:43 CET—Sun 2026-11-29 18:26:01 CET
+-18 ae7349afe6b0414c91aae901a1cc71c4 Sun 2026-11-29 18:27:08 CET—Mon 2026-11-30 17:20:27 CET
+-17 d29f225fe7ae4aa1ba3142cbd9603775 Tue 2026-12-01 01:33:28 CET—Tue 2026-12-01 17:03:53 CET
+-16 753a3d24cc3940b19bfea5c3f2f76e0f Tue 2026-12-01 17:05:43 CET—Tue 2026-12-01 17:06:53 CET
+-15 2e607fb8454741799166861b9761f8c9 Tue 2026-12-01 17:07:31 CET—Tue 2026-12-01 17:07:48 CET
+-14 f6e187de67f847dfa10bd8b1abefbd05 Wed 2026-12-02 18:58:03 CET—Wed 2026-12-02 17:58:35 CET
+-13 a993a45ca8a945c0946cde18816399df Wed 2026-12-02 20:04:52 CET—Wed 2026-12-02 19:05:25 CET
+-12 f7083b7e810645f888010ee54c7c5941 Thu 2026-12-03 14:47:41 CET—Thu 2026-12-03 16:55:14 CET
+-11 9266babc64614b3ea9f94867f8a48324 Fri 2026-12-04 16:57:38 CET—Fri 2026-12-04 17:17:57 CET
+-10 46aa0ae78c124efd893a9a4bef0420d7 Fri 2026-12-04 18:04:57 CET—Fri 2026-12-04 18:10:39 CET
+ -9 d2a6c6dc0ee943be9ab56a6b3dff7513 Fri 2026-12-04 18:22:24 CET—Fri 2026-12-04 18:23:14 CET
+ -8 5c9de57fa23d4c9692f9491c5dc4f2e4 Fri 2026-12-04 18:25:02 CET—Fri 2026-12-04 18:26:10 CET
+ -7 5f6218d5ae364d5d86fc6ee786cbc029 Fri 2026-12-04 18:28:46 CET—Sat 2026-12-05 21:24:27 CET
+ -6 439f8d94aecd44c1b2bc76beb82efffc Sat 2026-12-05 21:27:40 CET—Sun 2026-12-06 07:00:06 CET
+ -5 5a9fb7661afa4a54b4e1c88097de8e6d Mon 2026-12-07 18:16:39 CET—Mon 2026-12-07 18:21:17 CET
+ -4 ec1464eaa18b4aba87631b4ef87cf2f6 Wed 2026-12-09 18:27:35 CET—Wed 2026-12-09 19:23:59 CET
+ -3 cd64b4d8be9a40b4a052dcf45635f8f9 Wed 2026-12-09 19:25:26 CET—Wed 2026-12-09 19:41:45 CET
+ -2 d7d0c6ac6c004cd8a7526eb80b2283d3 Wed 2026-12-09 19:42:24 CET—Wed 2026-12-09 19:42:43 CET
+ -1 801c7cf836554fef9f70053f3f2cec65 Wed 2026-12-09 21:26:18 CET—Wed 2026-12-09 20:32:26 CET
+  0 88703af5eb984ba4becbc245d143c5cf Wed 2026-12-09 20:35:50 CET—Wed 2026-12-09 20:45:15 CET
+--> Last reboots (last -x reboot):
+reboot   system boot  7.2.15-76070215- Fri Dec 18 20:06   still running
+reboot   system boot  7.2.15-76070215- Wed Dec 16 21:49   still running
+reboot   system boot  7.2.15-76070215- Tue Dec 15 15:35 - 21:49 (1+06:13)
+reboot   system boot  7.2.15-76070215- Mon Dec 14 18:18 - 17:51  (-00:26)
+reboot   system boot  7.2.15-76070215- Mon Dec 14 11:16 - 11:38  (00:21)
+reboot   system boot  7.2.15-76070215- Fri Dec 11 16:54 - 16:55  (00:00)
+reboot   system boot  7.2.15-76070215- Fri Dec 11 16:28 - 16:33  (00:05)
+reboot   system boot  7.2.15-76070215- Thu Dec 10 13:10 - 20:20  (07:09)
+reboot   system boot  7.2.15-76070215- Thu Dec 10 12:55 - 12:55  (00:00)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 22:37 - 12:22  (13:45)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 20:35 - 20:45  (00:09)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 21:26 - 20:32  (-00:53)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 19:42 - 19:42  (00:00)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 19:25 - 19:41  (00:16)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 18:27 - 19:23  (00:56)
+reboot   system boot  7.2.15-76070215- Mon Dec  7 18:16 - 18:21  (00:04)
+reboot   system boot  7.2.15-76070215- Sat Dec  5 21:27 - 18:21 (1+20:53)
+reboot   system boot  7.2.15-76070215- Fri Dec  4 18:28 - 18:21 (2+23:52)
+reboot   system boot  7.2.15-76070215- Fri Dec  4 18:25 - 18:26  (00:01)
+reboot   system boot  7.2.15-76070215- Fri Dec  4 18:22 - 18:26  (00:03)
+last command output unavailable.
+
+--- 1. Previous Boot Analysis (journalctl -b -1) ---
+SKIPPED (needs root/sudo): journalctl -b -1 (restricted without root/sudo).
+
+--- 2. Current Boot: Failed Systemd Units ---
+  UNIT             LOAD   ACTIVE SUB    DESCRIPTION
+● apparmor.service loaded failed failed Load AppArmor profiles
+● user@111.service loaded failed failed User Manager for UID 111
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+2 loaded units listed.
+
+--- 3. Processes in D State (Uninterruptible Sleep / Hung) ---
+WARNING: Found processes in D state:
+ 247485 D    [kworker/u64:4+events_unbound]
+
+--- 4. Docker & Ollama Service Status ---
+Docker service:
+  Docker: inactive or not installed
+Ollama service:
+  Ollama: active
+Ollama ps (timeout 5s):
+NAME    ID    SIZE    PROCESSOR    CONTEXT    UNTIL 
+
+Crash check log saved to: /home/mexos/Scripts/results/2026-12-20_1358_crash.log

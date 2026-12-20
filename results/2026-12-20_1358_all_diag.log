@@ -1,0 +1,359 @@
+==================================================
+    MEXOS-SERVER MASTER DIAGNOSTIC SUITE          
+==================================================
+Timestamp: Sun Dec 20 01:58:18 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Master Log: /home/mexos/Scripts/results/2026-12-20_1358_all_diag.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+==================================================
+RUNNING: crash-check.sh
+==================================================
+=== Crash & System Health Check ===
+Timestamp: Sun Dec 20 01:58:18 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_crash.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 0. Recent Boots & Reboots ---
+-37 c883a964f92f4ceeae53480b44e08cac Wed 2026-10-14 17:44:29 CEST—Thu 2026-10-22 00:18:15 CEST
+-36 bc343bec015a4cc4862b0a6fbe7862c8 Tue 2026-10-27 16:51:28 CET—Wed 2026-10-28 18:04:03 CET
+-35 716002453dba4c218fd1eae514554b29 Thu 2026-10-29 18:08:53 CET—Thu 2026-10-29 17:09:15 CET
+-34 f6851c1a2c55469abbedb731d279417c Sat 2026-10-31 19:26:10 CET—Sun 2026-11-01 02:38:28 CET
+-33 ebf6c8cec73c4302b4721deecb8f58d0 Thu 2026-11-05 17:33:07 CET—Thu 2026-11-05 18:36:55 CET
+-32 3e5be692d83846b8a4fe12a9bfd293e1 Thu 2026-11-05 18:37:53 CET—Sat 2026-11-07 07:07:49 CET
+-31 94c0753caef647c7885a596dca1490a6 Mon 2026-11-09 16:46:22 CET—Mon 2026-11-09 20:04:16 CET
+-30 cfa5519810424c37baac7f0672904f3f Mon 2026-11-09 21:38:15 CET—Tue 2026-11-10 17:22:01 CET
+-29 cb3ddd93cf3b441a82eba50d7297bc01 Tue 2026-11-10 17:22:42 CET—Tue 2026-11-10 17:23:21 CET
+-28 444e1ac965664ddea4ba1e4fbb26a462 Tue 2026-11-10 17:25:10 CET—Tue 2026-11-10 17:30:24 CET
+-27 ad437832cd6d40aabd1de7d1bf166f8e Tue 2026-11-10 21:01:45 CET—Mon 2026-11-16 20:52:24 CET
+-26 1ae8b342db774494a2504a9e9bf238b3 Tue 2026-11-17 18:15:53 CET—Wed 2026-11-18 18:20:28 CET
+-25 600f6a328bad42b7b57da84a6ad7d597 Wed 2026-11-18 18:20:49 CET—Wed 2026-11-18 21:39:32 CET
+-24 aa126b00e586488887151112d1433ce4 Fri 2026-11-20 15:03:52 CET—Fri 2026-11-20 16:45:59 CET
+-23 fdfb75175cd8483abff3561a8dd239ea Fri 2026-11-20 16:47:15 CET—Mon 2026-11-23 17:26:26 CET
+-22 3413c324773040229551583d3485317d Mon 2026-11-23 17:26:56 CET—Mon 2026-11-23 17:48:51 CET
+-21 0b8aaa3c11dd4b5bbe7a3149108da47d Tue 2026-11-24 17:27:52 CET—Thu 2026-11-26 17:41:05 CET
+-20 db906ff98a254303b78a37b9890fb063 Thu 2026-11-26 17:41:27 CET—Thu 2026-11-26 20:09:10 CET
+-19 461a780aae084657bec5114afbdb5a71 Sun 2026-11-29 19:21:43 CET—Sun 2026-11-29 18:26:01 CET
+-18 ae7349afe6b0414c91aae901a1cc71c4 Sun 2026-11-29 18:27:08 CET—Mon 2026-11-30 17:20:27 CET
+-17 d29f225fe7ae4aa1ba3142cbd9603775 Tue 2026-12-01 01:33:28 CET—Tue 2026-12-01 17:03:53 CET
+-16 753a3d24cc3940b19bfea5c3f2f76e0f Tue 2026-12-01 17:05:43 CET—Tue 2026-12-01 17:06:53 CET
+-15 2e607fb8454741799166861b9761f8c9 Tue 2026-12-01 17:07:31 CET—Tue 2026-12-01 17:07:48 CET
+-14 f6e187de67f847dfa10bd8b1abefbd05 Wed 2026-12-02 18:58:03 CET—Wed 2026-12-02 17:58:35 CET
+-13 a993a45ca8a945c0946cde18816399df Wed 2026-12-02 20:04:52 CET—Wed 2026-12-02 19:05:25 CET
+-12 f7083b7e810645f888010ee54c7c5941 Thu 2026-12-03 14:47:41 CET—Thu 2026-12-03 16:55:14 CET
+-11 9266babc64614b3ea9f94867f8a48324 Fri 2026-12-04 16:57:38 CET—Fri 2026-12-04 17:17:57 CET
+-10 46aa0ae78c124efd893a9a4bef0420d7 Fri 2026-12-04 18:04:57 CET—Fri 2026-12-04 18:10:39 CET
+ -9 d2a6c6dc0ee943be9ab56a6b3dff7513 Fri 2026-12-04 18:22:24 CET—Fri 2026-12-04 18:23:14 CET
+ -8 5c9de57fa23d4c9692f9491c5dc4f2e4 Fri 2026-12-04 18:25:02 CET—Fri 2026-12-04 18:26:10 CET
+ -7 5f6218d5ae364d5d86fc6ee786cbc029 Fri 2026-12-04 18:28:46 CET—Sat 2026-12-05 21:24:27 CET
+ -6 439f8d94aecd44c1b2bc76beb82efffc Sat 2026-12-05 21:27:40 CET—Sun 2026-12-06 07:00:06 CET
+ -5 5a9fb7661afa4a54b4e1c88097de8e6d Mon 2026-12-07 18:16:39 CET—Mon 2026-12-07 18:21:17 CET
+ -4 ec1464eaa18b4aba87631b4ef87cf2f6 Wed 2026-12-09 18:27:35 CET—Wed 2026-12-09 19:23:59 CET
+ -3 cd64b4d8be9a40b4a052dcf45635f8f9 Wed 2026-12-09 19:25:26 CET—Wed 2026-12-09 19:41:45 CET
+ -2 d7d0c6ac6c004cd8a7526eb80b2283d3 Wed 2026-12-09 19:42:24 CET—Wed 2026-12-09 19:42:43 CET
+ -1 801c7cf836554fef9f70053f3f2cec65 Wed 2026-12-09 21:26:18 CET—Wed 2026-12-09 20:32:26 CET
+  0 88703af5eb984ba4becbc245d143c5cf Wed 2026-12-09 20:35:50 CET—Wed 2026-12-09 20:45:15 CET
+--> Last reboots (last -x reboot):
+reboot   system boot  7.2.15-76070215- Fri Dec 18 20:06   still running
+reboot   system boot  7.2.15-76070215- Wed Dec 16 21:49   still running
+reboot   system boot  7.2.15-76070215- Tue Dec 15 15:35 - 21:49 (1+06:13)
+reboot   system boot  7.2.15-76070215- Mon Dec 14 18:18 - 17:51  (-00:26)
+reboot   system boot  7.2.15-76070215- Mon Dec 14 11:16 - 11:38  (00:21)
+reboot   system boot  7.2.15-76070215- Fri Dec 11 16:54 - 16:55  (00:00)
+reboot   system boot  7.2.15-76070215- Fri Dec 11 16:28 - 16:33  (00:05)
+reboot   system boot  7.2.15-76070215- Thu Dec 10 13:10 - 20:20  (07:09)
+reboot   system boot  7.2.15-76070215- Thu Dec 10 12:55 - 12:55  (00:00)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 22:37 - 12:22  (13:45)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 20:35 - 20:45  (00:09)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 21:26 - 20:32  (-00:53)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 19:42 - 19:42  (00:00)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 19:25 - 19:41  (00:16)
+reboot   system boot  7.2.15-76070215- Wed Dec  9 18:27 - 19:23  (00:56)
+reboot   system boot  7.2.15-76070215- Mon Dec  7 18:16 - 18:21  (00:04)
+reboot   system boot  7.2.15-76070215- Sat Dec  5 21:27 - 18:21 (1+20:53)
+reboot   system boot  7.2.15-76070215- Fri Dec  4 18:28 - 18:21 (2+23:52)
+reboot   system boot  7.2.15-76070215- Fri Dec  4 18:25 - 18:26  (00:01)
+reboot   system boot  7.2.15-76070215- Fri Dec  4 18:22 - 18:26  (00:03)
+last command output unavailable.
+
+--- 1. Previous Boot Analysis (journalctl -b -1) ---
+SKIPPED (needs root/sudo): journalctl -b -1 (restricted without root/sudo).
+
+--- 2. Current Boot: Failed Systemd Units ---
+  UNIT             LOAD   ACTIVE SUB    DESCRIPTION
+● apparmor.service loaded failed failed Load AppArmor profiles
+● user@111.service loaded failed failed User Manager for UID 111
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+2 loaded units listed.
+
+--- 3. Processes in D State (Uninterruptible Sleep / Hung) ---
+WARNING: Found processes in D state:
+ 247485 D    [kworker/u64:4+events_unbound]
+
+--- 4. Docker & Ollama Service Status ---
+Docker service:
+  Docker: inactive or not installed
+Ollama service:
+  Ollama: active
+Ollama ps (timeout 5s):
+NAME    ID    SIZE    PROCESSOR    CONTEXT    UNTIL 
+
+Crash check log saved to: /home/mexos/Scripts/results/2026-12-20_1358_crash.log
+
+==================================================
+RUNNING: diag-gpu.sh
+==================================================
+=== GPU Diagnostic (AMD Radeon RX 580) ===
+Timestamp: Sun Dec 20 01:58:18 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_gpu.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Kernel Module & Driver Binding ---
+amdgpu              22421504  39
+drm_buddy              12288  1 amdgpu
+amdxcp                 12288  1 amdgpu
+drm_panel_backlight_quirks    12288  1 amdgpu
+gpu_sched              69632  1 amdgpu
+drm_ttm_helper         20480  2 amdgpu,nvidia_drm
+ttm                   155648  2 amdgpu,drm_ttm_helper
+drm_exec               16384  1 amdgpu
+i2c_algo_bit           16384  1 amdgpu
+drm_suballoc_helper    24576  1 amdgpu
+drm_display_helper    315392  1 amdgpu
+cec                   102400  2 drm_display_helper,amdgpu
+video                  77824  4 nvidia_wmi_ec_backlight,acer_wmi,amdgpu,nvidia_modeset
+Device uevent for card0:
+DRIVER=amdgpu
+PCI_CLASS=30000
+PCI_ID=1002:1681
+PCI_SUBSYS_ID=1025:159E
+PCI_SLOT_NAME=0000:75:00.0
+MODALIAS=pci:v00001002d00001681sv00001025sd0000159Ebc03sc00i00
+  Driver: amdgpu
+Device uevent for card1:
+DRIVER=nvidia
+PCI_CLASS=30000
+PCI_ID=10DE:25A0
+PCI_SUBSYS_ID=1025:159E
+PCI_SLOT_NAME=0000:01:00.0
+MODALIAS=pci:v000010DEd000025A0sv00001025sd0000159Ebc03sc00i00
+  Driver: nvidia
+
+--- 2. PCI / Driver & PCIe Link Status ---
+01:00.0 VGA compatible controller [0300]: NVIDIA Corporation GA107M [GeForce RTX 3050 Ti Mobile] [10de:25a0] (rev a1)
+75:00.0 VGA compatible controller [0300]: Advanced Micro Devices, Inc. [AMD/ATI] Rembrandt [1002:1681] (rev 0a)
+SKIPPED (needs root/sudo): lspci -vvv (detailed PCIe link capabilities/status require root/sudo).
+
+--- 3. DRM / sysfs GPU Metrics ---
+Found card: card0
+  GPU Busy %: 28
+  VRAM Used:  417MiB (436424704 bytes)
+  VRAM Total: 512MiB (536870912 bytes)
+  Hwmon (hwmon6):
+    temp1_input: 45°C (45000)
+Found card: card1
+
+--- 4. Sensors (amdgpu) ---
+amdgpu-pci-7500
+Adapter: PCI adapter
+vddgfx:        1.22 V  
+vddnb:         1.02 V  
+edge:         +46.0°C  
+PPT:          19.77 W  
+
+
+--- 5. Recent Kernel GPU Errors (dmesg / journalctl -k) ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+--- 6. Ollama / Llama Processes & D-State Check ---
+Active llama / ollama processes:
+   2717 SNsl  0.0  0.1 ollama          /usr/local/bin/ollama serve
+Checking for any D-state processes related to GPU / Ollama:
+ 240370 D    [kworker/u64:0+events_unbound]
+
+GPU diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_gpu.log
+
+==================================================
+RUNNING: diag-cpu.sh
+==================================================
+=== CPU Diagnostic (AMD Ryzen 5 3600X) ===
+Timestamp: Sun Dec 20 01:58:20 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_cpu.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Uptime & Load Average ---
+ 13:58:20 up 1 day, 17:52,  1 user,  load average: 1.88, 1.69, 1.46
+
+--- 2. CPU Info ---
+Architecture:                            x86_64
+CPU(s):                                  16
+Model name:                              AMD Ryzen 7 7735HS with Radeon Graphics
+Thread(s) per core:                      2
+Core(s) per socket:                      8
+Socket(s):                               1
+CPU max MHz:                             4830.6001
+CPU min MHz:                             407.4000
+NUMA node0 CPU(s):                       0-15
+
+--- 3. CPU Frequencies & Governor ---
+Governor (policy0): powersave
+Current Frequencies (MHz):
+  cpu0: 4067 MHz
+  cpu1: 4231 MHz
+  cpu10: 3800 MHz
+  cpu11: 1105 MHz
+  cpu12: 2787 MHz
+  cpu13: 1874 MHz
+  cpu14: 4224 MHz
+  cpu15: 2108 MHz
+  cpu2: 4039 MHz
+  cpu3: 4054 MHz
+  cpu4: 3805 MHz
+  cpu5: 1934 MHz
+  cpu6: 4023 MHz
+  cpu7: 4144 MHz
+  cpu8: 4132 MHz
+  cpu9: 3887 MHz
+
+--- 4. Temperatures (k10temp / sensors) ---
+k10temp-pci-00c3
+Adapter: PCI adapter
+Tctl:         +48.2°C  
+
+ucsi_source_psy_USBC000:001-isa-0000
+Adapter: ISA adapter
+in0:           0.00 V  (min =  +0.00 V, max =  +0.00 V)
+curr1:         0.00 A  (max =  +0.00 A)
+
+nvme-pci-0500
+Adapter: PCI adapter
+
+--- 5. Thermal / Throttling / MCE Kernel Errors ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+--- 6. Top CPU Consuming Processes ---
+Top 10 CPU processes:
+    PID    PPID %CPU %MEM CMD
+   7294    3234  2.5  3.9 firefox
+   3234    2953  1.3  1.9 /usr/bin/gnome-shell
+ 250680       2  1.3  0.0 [kworker/u64:5-gfx_0.0.0]
+   3032    3030  1.1  0.6 /usr/lib/xorg/Xorg vt2 -displayfd 3 -auth /run/user/1000/gdm/Xauthority -nolisten tcp -background none -noreset -keeptty -novtswitch -verbose 3
+ 252879  252761  1.0  0.0 bash /home/mexos/Scripts/diag/diag-cpu.sh
+   8828    8792  0.8  0.9 /usr/share/code/code --type=gpu-process --ozone-platform=x11 --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --gpu-preferences=WAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAQAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --shared-files --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7,i,16585478647768095280,15553300856425757631,4 --trace-process-track-uuid=3190708988185955192
+ 247485       2  0.8  0.0 [kworker/u64:4-gfx_0.0.0]
+   9320    8795  0.7  1.7 /usr/share/code/code --type=renderer --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --standard-schemes=vscode-webview,vscode-file --enable-sandbox --secure-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --cors-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --fetch-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --service-worker-schemes=vscode-webview --code-cache-schemes=vscode-webview,vscode-file --app-path=/usr/share/code/resources/app --enable-sandbox --enable-blink-features=HighlightAPI --max-active-webgl-contexts=32 --ozone-platform=x11 --disable-blink-features=FontMatchingCTMigration, --lang=en-US --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=7 --time-ticks-at-unix-epoch=-1797620756998348 --launch-time-ticks=2775132600 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess
+ 240370       2  0.7  0.0 [kworker/u64:0+events_unbound]
+ 244359       2  0.7  0.0 [kworker/u64:2-pm]
+
+CPU diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_cpu.log
+
+==================================================
+RUNNING: diag-ram.sh
+==================================================
+=== RAM & Memory Diagnostic (16 GB DDR4) ===
+Timestamp: Sun Dec 20 01:58:21 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_ram.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Memory Usage (free -h) ---
+               total        used        free      shared  buff/cache   available
+Mem:            14Gi       7.2Gi       1.2Gi        50Mi       6.3Gi       6.3Gi
+Swap:           14Gi       1.7Gi        13Gi
+
+--- 2. Swap Details (swapon --show) ---
+NAME       TYPE       SIZE USED PRIO
+/dev/zram0 partition 14.8G 1.7G 1000
+
+--- 3. Key Meminfo Details ---
+MemTotal:       15528984 kB
+MemFree:         1288552 kB
+MemAvailable:    6570664 kB
+Buffers:         1074760 kB
+Cached:          4241688 kB
+SwapCached:         8684 kB
+SwapTotal:      15528956 kB
+SwapFree:       13749440 kB
+Dirty:              3136 kB
+Writeback:            40 kB
+WritebackTmp:          0 kB
+
+--- 4. Virtual Memory Stat (vmstat 1 3) ---
+procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
+ 4  0 1779516 1287904 1074760 5570296    4    8    39    34   21   63  2  1 96  0  0
+ 1  0 1779500 1304368 1074768 5570880   16    0   704    24 20879 24779  7  2 90  0  0
+ 0  0 1779500 1300308 1074768 5571064    0    0     4     0 21954 24460  8  3 89  0  0
+
+--- 5. Top RAM Consuming Processes ---
+Top 10 RAM processes:
+    PID    PPID %CPU %MEM   RSS COMMAND
+5873   3205   0.1    7.1    1089.6MB io.elementary.appcenter -s
+7294   3234   2.5    3.9    598.3MB  firefox
+9810   9237   0.2    3.4    516.8MB  /home/mexos/.vscode/extensions/kilocode.kilo-code-7.9.0-linux-x64/bin/kilo serve --port 0
+48257  7424   0.1    2.4    364.5MB  /usr/lib/firefox/firefox-bin -contentproc -isForBrowser -prefsHandle 0:53616 -prefMapHandle 1:312541 -jsInitHandle 2:161360 -parentBuildID 20261214154921 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {64c0cdd0-0e08-43a0-9cd6-9469f7b58c74} -parentPid 7294 -crashHelperPid 7300 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 61 tab
+8904   8795   0.2    2.2    337.9MB  /usr/share/code/code --type=renderer --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --standard-schemes=vscode-webview,vscode-file --enable-sandbox --secure-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --cors-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --fetch-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --service-worker-schemes=vscode-webview --code-cache-schemes=vscode-webview,vscode-file --app-path=/usr/share/code/resources/app --enable-sandbox --enable-blink-features=HighlightAPI --max-active-webgl-contexts=32 --ozone-platform=x11 --disable-blink-features=FontMatchingCTMigration, --lang=en-US --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=4 --time-ticks-at-unix-epoch=-1797620756998348 --launch-time-ticks=2773076595 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess
+8816   3234   0.0    2.1    321.9MB  telegram-desktop --
+43160  3234   0.0    2.0    314.7MB  /usr/bin/python3 /usr/bin/protonvpn-app
+3234   2953   1.3    1.9    302.8MB  /usr/bin/gnome-shell
+48131  7424   0.4    1.9    293.5MB  /usr/lib/firefox/firefox-bin -contentproc -isForBrowser -prefsHandle 0:53616 -prefMapHandle 1:312541 -jsInitHandle 2:161360 -parentBuildID 20261214154921 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {23d0d01f-53a5-4a6f-a68b-91ce25575090} -parentPid 7294 -crashHelperPid 7300 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 59 tab
+9237   8787   0.1    1.9    289.9MB  /usr/share/code/code --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --dns-result-order=ipv4first --experimental-network-inspection --inspect-port=0 --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --standard-schemes=vscode-webview,vscode-file --enable-sandbox --secure-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --cors-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --fetch-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --service-worker-schemes=vscode-webview --code-cache-schemes=vscode-webview,vscode-file --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7,i,16585478647768095280,15553300856425757631,4 --trace-process-track-uuid=3190708991934122588
+
+--- 6. Recent OOM (Out Of Memory) Events ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+RAM diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_ram.log
+
+==================================================
+RUNNING: diag-disks.sh
+==================================================
+=== Storage & Disk Diagnostic ===
+Timestamp: Sun Dec 20 01:58:23 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_disks.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Disk Enumeration (lsblk - physical/block devices) ---
+nvme1n1 disk INTEL SSDPEKNW010T8 BTNH949613BM1P0B    0 953.9G
+nvme0n1 disk CT1000P2SSD8        2107E4F81E74        0 931.5G
+
+--- 2. SMART Status & Key Attributes ---
+SMART SKIPPED (needs root/sudo): smartctl requires root or passwordless sudo privileges.
+
+--- 3. Filesystem Disk Space (df -h) ---
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs           1.5G  2.5M  1.5G   1% /run
+efivarfs        148K   90K   54K  63% /sys/firmware/efi/efivars
+/dev/nvme0n1p5  675G  470G  171G  74% /
+tmpfs           7.5G   37M  7.4G   1% /dev/shm
+tmpfs           5.0M     0  5.0M   0% /run/lock
+/dev/nvme0n1p4 1022M  232M  791M  23% /boot/efi
+tmpfs           1.5G  264K  1.5G   1% /run/user/1000
+
+--- 4. Active Mount Points ---
+/dev/nvme0n1p5 on / type ext4 (rw,noatime,errors=remount-ro)
+
+--- 5. LVM Status (pvs, vgs, lvs) ---
+Physical Volumes:
+pvs failed or no LVM PVs.
+Volume Groups:
+vgs failed or no LVM VGs.
+Logical Volumes:
+lvs failed or no LVM LVs.
+
+--- 6. Recent ATA / Storage Errors in dmesg / journalctl ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+Disks diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_disks.log
+
+==================================================
+DIAGNOSTIC SUITE COMPLETE
+Master report saved to: /home/mexos/Scripts/results/2026-12-20_1358_all_diag.log
+Individual logs stored in: /home/mexos/Scripts/results
+==================================================

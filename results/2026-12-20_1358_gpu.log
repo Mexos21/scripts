@@ -1,0 +1,70 @@
+=== GPU Diagnostic (AMD Radeon RX 580) ===
+Timestamp: Sun Dec 20 01:58:18 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_gpu.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Kernel Module & Driver Binding ---
+amdgpu              22421504  39
+drm_buddy              12288  1 amdgpu
+amdxcp                 12288  1 amdgpu
+drm_panel_backlight_quirks    12288  1 amdgpu
+gpu_sched              69632  1 amdgpu
+drm_ttm_helper         20480  2 amdgpu,nvidia_drm
+ttm                   155648  2 amdgpu,drm_ttm_helper
+drm_exec               16384  1 amdgpu
+i2c_algo_bit           16384  1 amdgpu
+drm_suballoc_helper    24576  1 amdgpu
+drm_display_helper    315392  1 amdgpu
+cec                   102400  2 drm_display_helper,amdgpu
+video                  77824  4 nvidia_wmi_ec_backlight,acer_wmi,amdgpu,nvidia_modeset
+Device uevent for card0:
+DRIVER=amdgpu
+PCI_CLASS=30000
+PCI_ID=1002:1681
+PCI_SUBSYS_ID=1025:159E
+PCI_SLOT_NAME=0000:75:00.0
+MODALIAS=pci:v00001002d00001681sv00001025sd0000159Ebc03sc00i00
+  Driver: amdgpu
+Device uevent for card1:
+DRIVER=nvidia
+PCI_CLASS=30000
+PCI_ID=10DE:25A0
+PCI_SUBSYS_ID=1025:159E
+PCI_SLOT_NAME=0000:01:00.0
+MODALIAS=pci:v000010DEd000025A0sv00001025sd0000159Ebc03sc00i00
+  Driver: nvidia
+
+--- 2. PCI / Driver & PCIe Link Status ---
+01:00.0 VGA compatible controller [0300]: NVIDIA Corporation GA107M [GeForce RTX 3050 Ti Mobile] [10de:25a0] (rev a1)
+75:00.0 VGA compatible controller [0300]: Advanced Micro Devices, Inc. [AMD/ATI] Rembrandt [1002:1681] (rev 0a)
+SKIPPED (needs root/sudo): lspci -vvv (detailed PCIe link capabilities/status require root/sudo).
+
+--- 3. DRM / sysfs GPU Metrics ---
+Found card: card0
+  GPU Busy %: 28
+  VRAM Used:  417MiB (436424704 bytes)
+  VRAM Total: 512MiB (536870912 bytes)
+  Hwmon (hwmon6):
+    temp1_input: 45°C (45000)
+Found card: card1
+
+--- 4. Sensors (amdgpu) ---
+amdgpu-pci-7500
+Adapter: PCI adapter
+vddgfx:        1.22 V  
+vddnb:         1.02 V  
+edge:         +46.0°C  
+PPT:          19.77 W  
+
+
+--- 5. Recent Kernel GPU Errors (dmesg / journalctl -k) ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+--- 6. Ollama / Llama Processes & D-State Check ---
+Active llama / ollama processes:
+   2717 SNsl  0.0  0.1 ollama          /usr/local/bin/ollama serve
+Checking for any D-state processes related to GPU / Ollama:
+ 240370 D    [kworker/u64:0+events_unbound]
+
+GPU diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_gpu.log

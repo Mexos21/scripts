@@ -1,0 +1,71 @@
+=== CPU Diagnostic (AMD Ryzen 5 3600X) ===
+Timestamp: Sun Dec 20 01:58:20 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_cpu.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Uptime & Load Average ---
+ 13:58:20 up 1 day, 17:52,  1 user,  load average: 1.88, 1.69, 1.46
+
+--- 2. CPU Info ---
+Architecture:                            x86_64
+CPU(s):                                  16
+Model name:                              AMD Ryzen 7 7735HS with Radeon Graphics
+Thread(s) per core:                      2
+Core(s) per socket:                      8
+Socket(s):                               1
+CPU max MHz:                             4830.6001
+CPU min MHz:                             407.4000
+NUMA node0 CPU(s):                       0-15
+
+--- 3. CPU Frequencies & Governor ---
+Governor (policy0): powersave
+Current Frequencies (MHz):
+  cpu0: 4067 MHz
+  cpu1: 4231 MHz
+  cpu10: 3800 MHz
+  cpu11: 1105 MHz
+  cpu12: 2787 MHz
+  cpu13: 1874 MHz
+  cpu14: 4224 MHz
+  cpu15: 2108 MHz
+  cpu2: 4039 MHz
+  cpu3: 4054 MHz
+  cpu4: 3805 MHz
+  cpu5: 1934 MHz
+  cpu6: 4023 MHz
+  cpu7: 4144 MHz
+  cpu8: 4132 MHz
+  cpu9: 3887 MHz
+
+--- 4. Temperatures (k10temp / sensors) ---
+k10temp-pci-00c3
+Adapter: PCI adapter
+Tctl:         +48.2°C  
+
+ucsi_source_psy_USBC000:001-isa-0000
+Adapter: ISA adapter
+in0:           0.00 V  (min =  +0.00 V, max =  +0.00 V)
+curr1:         0.00 A  (max =  +0.00 A)
+
+nvme-pci-0500
+Adapter: PCI adapter
+
+--- 5. Thermal / Throttling / MCE Kernel Errors ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+--- 6. Top CPU Consuming Processes ---
+Top 10 CPU processes:
+    PID    PPID %CPU %MEM CMD
+   7294    3234  2.5  3.9 firefox
+   3234    2953  1.3  1.9 /usr/bin/gnome-shell
+ 250680       2  1.3  0.0 [kworker/u64:5-gfx_0.0.0]
+   3032    3030  1.1  0.6 /usr/lib/xorg/Xorg vt2 -displayfd 3 -auth /run/user/1000/gdm/Xauthority -nolisten tcp -background none -noreset -keeptty -novtswitch -verbose 3
+ 252879  252761  1.0  0.0 bash /home/mexos/Scripts/diag/diag-cpu.sh
+   8828    8792  0.8  0.9 /usr/share/code/code --type=gpu-process --ozone-platform=x11 --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --gpu-preferences=WAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAQAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAAIAAAAAAAAAA== --shared-files --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7,i,16585478647768095280,15553300856425757631,4 --trace-process-track-uuid=3190708988185955192
+ 247485       2  0.8  0.0 [kworker/u64:4-gfx_0.0.0]
+   9320    8795  0.7  1.7 /usr/share/code/code --type=renderer --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --standard-schemes=vscode-webview,vscode-file --enable-sandbox --secure-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --cors-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --fetch-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --service-worker-schemes=vscode-webview --code-cache-schemes=vscode-webview,vscode-file --app-path=/usr/share/code/resources/app --enable-sandbox --enable-blink-features=HighlightAPI --max-active-webgl-contexts=32 --ozone-platform=x11 --disable-blink-features=FontMatchingCTMigration, --lang=en-US --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=7 --time-ticks-at-unix-epoch=-1797620756998348 --launch-time-ticks=2775132600 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess
+ 240370       2  0.7  0.0 [kworker/u64:0+events_unbound]
+ 244359       2  0.7  0.0 [kworker/u64:2-pm]
+
+CPU diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_cpu.log

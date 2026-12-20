@@ -1,0 +1,53 @@
+=== RAM & Memory Diagnostic (16 GB DDR4) ===
+Timestamp: Sun Dec 20 01:58:21 PM CET 2026
+Output Directory: /home/mexos/Scripts/results
+Output Log: /home/mexos/Scripts/results/2026-12-20_1358_ram.log
+WARNING: running without root and without passwordless sudo. SMART, dmesg, full PCIe/kernel logs will be SKIPPED. Re-run with: sudo ./diag-all.sh
+
+--- 1. Memory Usage (free -h) ---
+               total        used        free      shared  buff/cache   available
+Mem:            14Gi       7.2Gi       1.2Gi        50Mi       6.3Gi       6.3Gi
+Swap:           14Gi       1.7Gi        13Gi
+
+--- 2. Swap Details (swapon --show) ---
+NAME       TYPE       SIZE USED PRIO
+/dev/zram0 partition 14.8G 1.7G 1000
+
+--- 3. Key Meminfo Details ---
+MemTotal:       15528984 kB
+MemFree:         1288552 kB
+MemAvailable:    6570664 kB
+Buffers:         1074760 kB
+Cached:          4241688 kB
+SwapCached:         8684 kB
+SwapTotal:      15528956 kB
+SwapFree:       13749440 kB
+Dirty:              3136 kB
+Writeback:            40 kB
+WritebackTmp:          0 kB
+
+--- 4. Virtual Memory Stat (vmstat 1 3) ---
+procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
+ 4  0 1779516 1287904 1074760 5570296    4    8    39    34   21   63  2  1 96  0  0
+ 1  0 1779500 1304368 1074768 5570880   16    0   704    24 20879 24779  7  2 90  0  0
+ 0  0 1779500 1300308 1074768 5571064    0    0     4     0 21954 24460  8  3 89  0  0
+
+--- 5. Top RAM Consuming Processes ---
+Top 10 RAM processes:
+    PID    PPID %CPU %MEM   RSS COMMAND
+5873   3205   0.1    7.1    1089.6MB io.elementary.appcenter -s
+7294   3234   2.5    3.9    598.3MB  firefox
+9810   9237   0.2    3.4    516.8MB  /home/mexos/.vscode/extensions/kilocode.kilo-code-7.9.0-linux-x64/bin/kilo serve --port 0
+48257  7424   0.1    2.4    364.5MB  /usr/lib/firefox/firefox-bin -contentproc -isForBrowser -prefsHandle 0:53616 -prefMapHandle 1:312541 -jsInitHandle 2:161360 -parentBuildID 20261214154921 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {64c0cdd0-0e08-43a0-9cd6-9469f7b58c74} -parentPid 7294 -crashHelperPid 7300 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 61 tab
+8904   8795   0.2    2.2    337.9MB  /usr/share/code/code --type=renderer --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --standard-schemes=vscode-webview,vscode-file --enable-sandbox --secure-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --cors-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --fetch-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --service-worker-schemes=vscode-webview --code-cache-schemes=vscode-webview,vscode-file --app-path=/usr/share/code/resources/app --enable-sandbox --enable-blink-features=HighlightAPI --max-active-webgl-contexts=32 --ozone-platform=x11 --disable-blink-features=FontMatchingCTMigration, --lang=en-US --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=4 --time-ticks-at-unix-epoch=-1797620756998348 --launch-time-ticks=2773076595 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess
+8816   3234   0.0    2.1    321.9MB  telegram-desktop --
+43160  3234   0.0    2.0    314.7MB  /usr/bin/python3 /usr/bin/protonvpn-app
+3234   2953   1.3    1.9    302.8MB  /usr/bin/gnome-shell
+48131  7424   0.4    1.9    293.5MB  /usr/lib/firefox/firefox-bin -contentproc -isForBrowser -prefsHandle 0:53616 -prefMapHandle 1:312541 -jsInitHandle 2:161360 -parentBuildID 20261214154921 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {23d0d01f-53a5-4a6f-a68b-91ce25575090} -parentPid 7294 -crashHelperPid 7300 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 59 tab
+9237   8787   0.1    1.9    289.9MB  /usr/share/code/code --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --dns-result-order=ipv4first --experimental-network-inspection --inspect-port=0 --crashpad-handler-pid=8810 --enable-crash-reporter=a9b782fc-82ac-4ae2-aa92-01606304dd68,no_channel --user-data-dir=/home/mexos/.config/Code --standard-schemes=vscode-webview,vscode-file --enable-sandbox --secure-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --cors-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --fetch-schemes=vscode-webview,vscode-file,vscode-remote-resource,vscode-managed-remote-resource --service-worker-schemes=vscode-webview --code-cache-schemes=vscode-webview,vscode-file --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,12045184925675144949,10441827348219448935,262144 --enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,GlobalShortcutsPortal,GlobalShortcutsPortalPreferredTrigger,PdfUseShowSaveFilePicker,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=CalculateNativeWinOcclusion,DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7,i,16585478647768095280,15553300856425757631,4 --trace-process-track-uuid=3190708991934122588
+
+--- 6. Recent OOM (Out Of Memory) Events ---
+SKIPPED (needs root/sudo): dmesg / journalctl -k (kernel logs restricted without root/sudo).
+
+RAM diagnostic log saved to: /home/mexos/Scripts/results/2026-12-20_1358_ram.log
