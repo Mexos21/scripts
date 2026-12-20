@@ -385,22 +385,32 @@ get_disk_space() {
     df -h -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs -x debugfs -x tracefs -x configfs -x securityfs 2>/dev/null | tail -n +2 | while read -r fs size used avail pcent mount; do
         [[ -z "$fs" ]] && continue
         [[ "$fs" == /dev/* ]] || continue
-        local raw_dev=$(basename "$fs")
-        local dev_label="$raw_dev"
-        if [[ "$raw_dev" == mapper* || "$fs" == */mapper/* ]]; then
-            dev_label="${raw_dev//--/-}"
+        [[ "$mount" == */efi* || "$mount" == *efi* || "$fs" == *efivarfs* ]] && continue
+        
+        local dev_label=$(lsblk -no name "$fs" 2>/dev/null | head -n1)
+        [[ -z "$dev_label" ]] && dev_label=$(basename "$fs")
+        
+        if [[ "$fs" == */mapper/* || "$dev_label" =~ ^(dm-|ubuntu|vg) ]]; then
+            local cur="$fs"
+            for ((i=0; i<3; i++)); do
+                local pk=$(lsblk -no pkname "$cur" 2>/dev/null | head -n1)
+                [[ -z "$pk" ]] && break
+                cur="/dev/$pk"
+                if [[ "$pk" =~ ^sd[a-z]$|^nvme[0-9]+n[0-9]+$ ]]; then
+                    dev_label="$pk"
+                    break
+                fi
+                dev_label="$pk"
+            done
         fi
 
-        local base_dev="$raw_dev"
-        if [[ "$raw_dev" =~ (nvme[0-9]+n[0-9]+) ]]; then
-            base_dev="${BASH_REMATCH[1]:-$raw_dev}"
-        elif [[ "$raw_dev" =~ (sd[a-z]) ]]; then
-            base_dev="${BASH_REMATCH[1]:-$raw_dev}"
-        elif [[ "$fs" == */mapper/* ]]; then
-            base_dev=$(lsblk -no pkname "$fs" 2>/dev/null | head -n1)
-            [[ -z "$base_dev" ]] && base_dev="sda"
+        local base_dev="$dev_label"
+        if [[ "$base_dev" =~ (nvme[0-9]+n[0-9]+) ]]; then
+            base_dev="${BASH_REMATCH[1]:-$base_dev}"
+        elif [[ "$base_dev" =~ (sd[a-z]) ]]; then
+            base_dev="${BASH_REMATCH[1]:-$base_dev}"
         else
-            base_dev="${raw_dev%%[0-9]*}"
+            base_dev="${base_dev%%[0-9]*}"
         fi
 
         local temp="N/A"
@@ -552,7 +562,7 @@ render_disks() {
     if [[ -n "${SYS_DISKS_SPACE:-}" ]]; then
         while IFS='|' read -r fs mount used total pct dev_label temp; do
             [[ -z "$fs" ]] && continue
-            local r_rate="0 KiB/s" w_rate="0 KiB/s"
+            local r_rate="0K" w_rate="0K"
             if [[ -n "${SYS_DISKS_IO:-}" ]]; then
                 while IFS='|' read -r idev irate_r irate_w; do
                     local raw_base="${dev_label%%[0-9]*}"
@@ -568,17 +578,19 @@ render_disks() {
             if [[ -n "$temp" && "$temp" != "N/A" ]]; then
                 local t_color
                 t_color=$(colorize "$temp" "$DISK_WARN" "$DISK_CRIT")
-                temp_str=$(printf "  Temp: %b%s°C%b" "$t_color" "$temp" "$C_RESET")
+                temp_str=$(printf " %b%s°C%b" "$t_color" "$temp" "$C_RESET")
             fi
-            printf "  %b%-14s%b %-16s (%-12s) %s  %b%3s%%%b  (Used: %-7s / %-7s)%b\n" \
+            local clean_mount="$mount"
+            [[ "$mount" != "/" ]] && clean_mount=$(basename "$mount")
+
+            printf "  %b%-10s%b %-6s %s  %b%3s%%%b  %-12s  R:%-8s W:%-8s%s\n" \
                 "$C_BOLD$C_CYAN" "[$dev_label]" "$C_RESET" \
-                "$fs" "$mount" \
-                "$(bar "${pct:-0}" 12 "$DISK_WARN" "$DISK_CRIT")" \
+                "$clean_mount" \
+                "$(bar "${pct:-0}" 10 "$DISK_WARN" "$DISK_CRIT")" \
                 "$(colorize "${pct:-0}" "$DISK_WARN" "$DISK_CRIT")" "${pct:-0}" "$C_RESET" \
-                "$used" "$total" \
+                "$used/$total" \
+                "$r_rate" "$w_rate" \
                 "$temp_str"
-            printf "    I/O:  %bR:%b %-10s  %bW:%b %-10s\n" \
-                "$C_DIM" "$C_RESET" "$r_rate" "$C_DIM" "$C_RESET" "$w_rate"
         done <<< "${SYS_DISKS_SPACE:-}"
     else
         printf "  %s\n" "N/A"
@@ -720,9 +732,11 @@ render_compact() {
         printf "  GPU:  %s\n" "$gpu_summary"
     fi
     if (( SHOW_DISKS )) && [[ -n "${SYS_DISKS_SPACE:-}" ]]; then
-        while IFS='|' read -r fs mount _ _ pct; do
+        while IFS='|' read -r fs mount _ _ pct dev_label temp; do
             [[ -z "$fs" ]] && continue
-            printf "  DISK: %-10s (%s) %b%5s%%%b\n" "$fs" "$mount" "$(colorize "${pct:-0}" "$DISK_WARN" "$DISK_CRIT")" "${pct:-0}" "$C_RESET"
+            local clean_mount="$mount"
+            [[ "$mount" != "/" ]] && clean_mount=$(basename "$mount")
+            printf "  DISK: %-8s (%s) %b%5s%%%b\n" "[$dev_label]" "$clean_mount" "$(colorize "${pct:-0}" "$DISK_WARN" "$DISK_CRIT")" "${pct:-0}" "$C_RESET"
         done <<< "$SYS_DISKS_SPACE"
     fi
 }
@@ -804,10 +818,12 @@ render_minimal() {
         parts+=("RAM: ${pct:-N/A}% (${used:-0}GiB)")
     fi
     if (( SHOW_DISKS )) && [[ -n "${SYS_DISKS_SPACE:-}" ]]; then
-        while IFS='|' read -r fs _ _ _ pct; do
+        while IFS='|' read -r fs mount _ _ pct dev_label temp; do
             [[ -z "$fs" ]] && continue
-            parts+=("$(basename "$fs"): ${pct}%")
-        done <<< "${SYS_DISKS_SPACE:-}"
+            local clean_mount="$mount"
+            [[ "$mount" != "/" ]] && clean_mount=$(basename "$mount")
+            parts+=("$dev_label($clean_mount): ${pct}%")
+        done <<< "$SYS_DISKS_SPACE"
     fi
     local IFS=" | "
     printf "[%s] %s\n" "$(date '+%H:%M:%S')" "${parts[*]}"
